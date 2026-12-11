@@ -576,25 +576,10 @@ const sing = w => w.length > 3 ? w.replace(/(es|s)$/, '') : w;
 const NUMS = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10 };
 function lev(a, b) { if (Math.abs(a.length - b.length) > 1) return 9; const d = []; for (let i = 0; i <= a.length; i++) { d[i] = [i]; for (let j = 1; j <= b.length; j++) d[i][j] = i ? Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] !== b[j - 1])) : j; } return d[a.length][b.length]; }
 /* Busca en una lista (carta o insumos) el nombre que mejor calza con el renglón; tolera una letra mal leída. */
-function calza(linea, lista) {
-  const tk = norm(linea).split(' ').map(sing); let best = null, bs = 0;
-  lista.forEach(x => { const pt = norm(x.n).split(' ').map(sing).filter(w => w.length > 1); if (!pt.length) return;
-    const sc = pt.filter(w => tk.some(t => t === w || (w.length >= 5 && lev(t, w) <= 1))).length / pt.length;
-    if (sc > bs || (sc === bs && best && sc > 0 && x.n.length > best.n.length)) { bs = sc; best = x; } });
-  return bs >= 0.6 ? best : null;
-}
+function calza(linea, lista) { return window.FinanceEngine.calza(linea, lista); }
 const montos = l => (l.match(/\d{1,3}(?:[.,]\d{3})+|\d+/g) || []).map(x => +x.replace(/[.,]/g, '')).filter(n => n >= 100 && n < 1e8);
-function cant(l) { const n = norm(l), m = n.match(/^(\d{1,2})\b(?! ?\d{3})/) || n.match(/\bx ?(\d{1,2})\b/) || n.match(/\b(\d{1,2}) ?x\b/); if (m) return +m[1] || 1; const w = n.split(' ')[0]; return NUMS[w] || 1; }
-function leerComanda(t) {
-  const items = [], no = [];
-  t.split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
-    const p = calza(l, S.productos), a = montos(l), txt = norm(l).replace(/\d+/g, '').replace(/\bx\b/g, '').trim();
-    if (p) { const e = items.find(i => i.pid === p.id); if (e) e.c += cant(l); else items.push({ pid: p.id, n: p.n, p: p.p, c: cant(l) }); }
-    else if (a.length && txt.length > 2 && !/total/.test(txt)) items.push({ n: txt.charAt(0).toUpperCase() + txt.slice(1), p: a[a.length - 1], c: cant(l) });
-    else no.push(l);
-  });
-  return { items, no };
-}
+function cant(l) { return window.FinanceEngine.cant(l); }
+function leerComanda(t) { return window.FinanceEngine.leerComanda(t, S.productos); }
 function leerFactura(t) {
   const ls = t.split('\n').map(l => l.trim()).filter(Boolean), tl = ls.filter(l => /total/i.test(l) && !/sub/i.test(l)).flatMap(montos);
   const ins = []; ls.forEach(l => { const i = calza(l, S.insumos), a = montos(l); if (i && !ins.some(x => x.id === i.id)) { const q = (l.replace(',', '.').match(/^\s*(\d{1,3}(?:\.\d{1,2})?)\b(?!\.?\d{3})/) || [])[1]; ins.push({ id: i.id, n: i.n, u: i.u, q: q ? +q : '', m: a.length ? a[a.length - 1] : '' }); } });
