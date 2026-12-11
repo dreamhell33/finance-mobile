@@ -95,5 +95,42 @@
     return c;
   }
 
-  return { norm: norm, sing: sing, NUMS: NUMS, lev: lev, tokHit: tokHit, calza: calza, montos: montos, cant: cant, leerComanda: leerComanda, ventasCount: ventasCount };
+  // ---- Importar la carta desde una foto/texto: crea productos (nombre + precio + categoría) ----
+  // Primera letra en mayúscula, el resto en minúscula ("HAMBURGUESA DOBLE" -> "Hamburguesa doble").
+  function titulo(s) { s = String(s || '').trim(); return s ? s.charAt(0).toUpperCase() + s.slice(1).toLowerCase() : s; }
+  // El precio de un renglón de carta. Toma el último número con pinta de precio.
+  // "18.000", "18000", "18k", "18 mil" y, si es de 1–2 cifras, "18" -> 18000. "500" -> 500.
+  function precioCarta(line) {
+    var s = String(line || ''), re = /\$?\s*(\d{1,3}(?:[.,]\d{3})+|\d+)\s*(k|mil)?/gi, m, last = null;
+    while ((m = re.exec(s))) {
+      var raw = m[1], suf = (m[2] || '').toLowerCase(), hadSep = /[.,]/.test(raw), n;
+      if (hadSep) n = parseInt(raw.replace(/[.,]/g, ''), 10);
+      else { n = parseInt(raw, 10); if (suf || raw.length <= 2) n *= 1000; }
+      if (n > 0) last = { n: n, i: m.index, len: m[0].length };
+    }
+    return last;
+  }
+  // Convierte el texto de una carta en una lista de productos. Las líneas sin precio y
+  // cortas se toman como categoría (encabezado). No inventa precios: deja revisar antes.
+  function parseCarta(text) {
+    var lines = String(text || '').split('\n').map(function (l) { return l.trim(); }).filter(Boolean);
+    var items = [], cat = '', seen = {};
+    lines.forEach(function (l) {
+      if (/^(sub\s*)?total\b/i.test(l)) return;
+      var pr = precioCarta(l);
+      if (!pr) {
+        var letras = l.replace(/[^a-záéíóúñ ]/gi, '').trim();
+        if (letras.length >= 3 && l.length <= 34) cat = titulo(l.replace(/[:：].*$/, '').replace(/[^0-9a-záéíóúñ /&-]/gi, ' ').replace(/\s+/g, ' ').trim());
+        return;
+      }
+      var name = (l.slice(0, pr.i) + ' ' + l.slice(pr.i + pr.len)).replace(/\$/g, ' ').replace(/[·•*•]+/g, ' ').replace(/\.{2,}/g, ' ').replace(/[\-–—:]+/g, ' ').replace(/\s+/g, ' ').replace(/^[.\s]+|[.\s]+$/g, '');
+      name = name.replace(/^\d+\s+/, '').trim();
+      if (!name || !/[a-záéíóúñ]/i.test(name)) return;
+      var key = norm(name); if (seen[key]) return; seen[key] = 1;
+      items.push({ n: titulo(name), p: pr.n, cat: cat });
+    });
+    return { items: items };
+  }
+
+  return { norm: norm, sing: sing, NUMS: NUMS, lev: lev, tokHit: tokHit, calza: calza, montos: montos, cant: cant, leerComanda: leerComanda, ventasCount: ventasCount, parseCarta: parseCarta };
 });

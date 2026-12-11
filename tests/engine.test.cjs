@@ -83,5 +83,16 @@ eq(E.ventasCount(VENTAS, 30, AHORA), { g1: 8, p1: 2 }, 'ventasCount: suma por pr
 is(Object.keys(E.ventasCount([], 30, AHORA)).length === 0, 'ventasCount: sin ventas devuelve vacío');
 is(Object.keys(E.ventasCount(VENTAS, 30, AHORA)).indexOf('h2') < 0, 'ventasCount: no cuenta ventas fuera de la ventana');
 
+/* --- parseCarta (importar la carta desde foto/texto) --- */
+const CARTA_IMP = ['HAMBURGUESAS', 'Hamburguesa sencilla 12.000', 'Hamburguesa doble 18000',
+  'BEBIDAS', 'Gaseosa 3.000', 'Agua $2.500', 'Perro caliente 9'].join('\n');
+const pc = E.parseCarta(CARTA_IMP);
+is(pc.items.length === 5, 'parseCarta: 5 productos (los encabezados no cuentan)');
+eq(pc.items[0], { n: 'Hamburguesa sencilla', p: 12000, cat: 'Hamburguesas' }, 'parseCarta: nombre+precio+categoría');
+eq(pc.items[1], { n: 'Hamburguesa doble', p: 18000, cat: 'Hamburguesas' }, 'parseCarta: 18000 sin separador');
+eq(pc.items[3], { n: 'Agua', p: 2500, cat: 'Bebidas' }, 'parseCarta: $2.500 y cambio de categoría');
+eq(pc.items[4], { n: 'Perro caliente', p: 9000, cat: 'Bebidas' }, 'parseCarta: precio de 1 cifra -> miles');
+is(E.parseCarta('Arroz con pollo 15.000\nTotal 15.000\narroz con pollo 15000').items.length === 1, 'parseCarta: ignora total y duplicados');
+
 console.log('\n' + ok + ' pasaron, ' + bad + ' fallaron');
 process.exit(bad ? 1 : 0);
