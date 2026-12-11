@@ -29,7 +29,7 @@ const PLANS = { TRIAL_7D: 'Prueba 7 días', MONTH_1: '1 mes', MONTH_6: '6 meses'
 const DEF = { v: 1, setup: false, nombre: '', negocio: '', modos: { venta: true, mesas: false, personal: false }, fs: 0, tema: 'noche', fondo: 'oficina', diasAviso: 3,
   productos: [], insumos: [], mesas: [], cart: [], ventas: [], gastos: [], clientes: [], cierres: [], base: 0,
   promos: [], fijos: [], lista: [], doms: [], dclientes: [], turno: { d: '', n: 0 },
-  msgs: { recibido: 'Hola {nombre}, recibimos tu pedido en {negocio}:\n{pedido}\nTotal: {total}. Ya lo estamos preparando.', listo: 'Hola {nombre}, tu pedido de {negocio} ya está listo ✅\nTotal: {total}.', camino: 'Hola {nombre}, tu pedido de {negocio} ya va en camino 🛵\nTotal: {total}.', pago: 'Hola {nombre}, el total de tu pedido es {total}. Puedes pagar a: {pago}', gracias: '¡Gracias por tu compra, {nombre}! Te esperamos pronto en {negocio}.', carta: 'Hola, esta es la carta de {negocio}:\n{carta}\nEscríbenos tu pedido por aquí.' }, empleados: [], neg: { tipo: '', diasSem: 6, solo: false }, nfac: 0, doc: { titulo: 'Recibo de venta', nit: '', tel: '', dir: '', pie: '¡Gracias por su compra!' }, pers: [], presu: 0, clients: [], impLast: null, prest: [], pcli: {}, pcaja: [], pcfg: {}, simple: false, deudas: [], metas: [], bkTs: 0 };
+  msgs: { recibido: 'Hola {nombre}, recibimos tu pedido en {negocio}:\n{pedido}\nTotal: {total}. Ya lo estamos preparando.', listo: 'Hola {nombre}, tu pedido de {negocio} ya está listo ✅\nTotal: {total}.', camino: 'Hola {nombre}, tu pedido de {negocio} ya va en camino 🛵\nTotal: {total}.', pago: 'Hola {nombre}, el total de tu pedido es {total}. Puedes pagar a: {pago}', gracias: '¡Gracias por tu compra, {nombre}! Te esperamos pronto en {negocio}.', carta: 'Hola, esta es la carta de {negocio}:\n{carta}\nEscríbenos tu pedido por aquí.' }, empleados: [], neg: { tipo: '', diasSem: 6, solo: false }, nfac: 0, doc: { titulo: 'Recibo de venta', nit: '', tel: '', dir: '', pie: '¡Gracias por su compra!' }, pers: [], presu: 0, clients: [], impLast: null, prest: [], pcli: {}, pcaja: [], pcfg: {}, simple: false, deudas: [], metas: [], envases: [], bkTs: 0 };
 let S, LIC, V = { tab: 'hoy', stack: [] }, locked = false, period = 'dia', toastT, ocrModo = '', ocrTmp = null, pagoF = '', propTmp = 0, pedF = 'pend', descTmp = 0, catF = '', qF = '';
 let genOut = null, genRen = null, GUIDE = null;
 
@@ -207,6 +207,7 @@ function vHoy() {
   return head(S.negocio || 'Mi negocio', 'Hoy, ' + fdate(dkey())) + `<main>${banner()}${avPill(av)}
   ${S.productos.length || S.simple ? '' : `<div class="warn">Empieza por tu carta: lo que vendes y a cómo.<button class="btn w p" data-a="go" data-v="carta">Armar mi carta</button></div>`}
   <div class="card hero" data-a="go" data-v="informes"><h2>Ganancia real de hoy</h2><div class="big ${c.real < 0 ? 'bad' : 'ok'}">${money(c.real)}</div><p class="sm" style="margin:.3rem 0 0">Vendido ${money(c.ventas)} en ${pPl(c.n, 'venta')} · toca para ver el detalle</p></div>
+  ${S.simple ? (() => { const w = cuentas(rango('semana')); return `<div class="card" data-a="go" data-v="informes"><h2>Esta semana</h2><div class="row sm"><div class="g">Vendido</div><b>${money(w.ventas)}</b></div><div class="row sm"><div class="g">Ganancia</div><b class="${w.real < 0 ? 'bad' : 'ok'}">${money(w.real)}</b></div><p class="sm mut" style="margin:.3rem 0 0">${pPl(w.n, 'venta')} en 7 días · toca para ver más</p></div>`; })() : ''}
   <div class="grid">${sel.map(t => `<button class="tile" data-a="${t[3]}" data-v="${t[4] || ''}" data-m="${t[5] || ''}"><span class="e">${t[0]}</span>${t[1]}${dato[rapKey(t)] ? `<small>${dato[rapKey(t)]}</small>` : ''}</button>`).join('')}${rapAdd('rapidos')}</div></main>`;
 }
 function vRap(o) {
@@ -1302,9 +1303,12 @@ const pLey = () => `<p class="sm" style="display:flex;flex-wrap:wrap;gap:.3rem .
 const pRow = (x, btn, ord) => { const v = pVisHoy(x.l), pr = pProm(x.l), k = pCol(x.c), col = k ? P_COL[k][0] : ''; return `<div class="li"${col ? ` style="border-left:.4rem solid ${col};padding-left:.6rem;border-radius:.3rem"` : ''}>${ord ? `<div style="display:flex;flex-direction:column;gap:.2rem"><button class="btn" style="padding:.1rem .6rem" data-a="pOrd" data-id="${x.l.id}" data-m="-1">▲</button><button class="btn" style="padding:.1rem .6rem" data-a="pOrd" data-id="${x.l.id}" data-m="1">▼</button></div>` : ''}<div class="g" data-a="prestSel" data-id="${x.l.id}"><b${col ? ` style="color:${col}"` : ''}>${esc(x.l.cli)}</b>${xPinLine(x.l.x)}<span class="sm mut">${pEst(x)} · falta ${money(x.c.pend)}${pr ? ' · 🤝 prometió el ' + fdate(pr.f) : v ? ' · hoy: ' + P_VIS[v.r].toLowerCase() : ''}</span></div>${btn ? `<button class="btn p" data-a="prestPay" data-id="${x.l.id}">Cobrar</button><button class="btn" data-a="pVis" data-id="${x.l.id}" aria-label="No pagó, no estaba o prometió" title="No pagó, no estaba o prometió">✋</button>` : ''}</div>`; };
 function vPrest() {
   const all = pAll(), act = all.filter(x => !x.c.ok), g = pCobrar().filter(x => !pProm(x.l)), mora = pCobrar().filter(x => x.c.atraso > 0).length, hoy = pCajaCalc(pRango('dia')[0]), caja = pCajaCalc();
+  const dsem = k => { const dt = new Date(k + 'T12:00'); return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][dt.getDay()] + ' ' + dt.getDate(); }, sem = [];
+  for (let i = 1; i <= 7; i++) { const k = dkey(Date.now() + i * 864e5), dd = all.filter(x => !x.c.ok && x.c.debe <= 0 && x.c.prox === k); if (dd.length) sem.push({ k, n: dd.length, tot: dd.reduce((s, x) => s + x.c.cuota, 0) }); }
   return head('Préstamos', 'Resumen de hoy, ' + fdate(dkey())) + `<main><div class="card hero"><h2>Capital colocado</h2><div class="big">${money(act.reduce((s, x) => s + x.c.capPend, 0))}</div><p class="sm" style="margin:.3rem 0 0">${pPl(act.length, 'préstamo activo', 'préstamos activos')} · en caja ${money(caja.saldo)}</p></div>
   <div class="grid2"><div class="card stat" data-a="pgo" data-v="cobrar"><span class="mut sm">Por cobrar hoy</span><b>${money(g.reduce((s, x) => s + x.c.debe, 0))}</b><span class="sm mut">${pPl(g.length, 'cliente')}</span></div><div class="card stat" data-a="go" data-v="pinf"><span class="mut sm">Recaudado hoy</span><b>${money(hoy.cap + hoy.int)}</b><span class="sm mut">${pPl(hoy.nPag, 'pago')}</span></div></div>
   ${mora ? `<div class="warn" data-a="go" data-v="pmora">⏰ ${pPl(mora, 'cliente atrasado', 'clientes atrasados')}. Toca para verlos.</div>` : ''}
+  ${sem.length ? `<div class="card"><h2>Esta semana</h2>${sem.map(d => `<div class="row sm"><div class="g">${dsem(d.k)} · ${pPl(d.n, 'cobro')}</div><b>${money(d.tot)}</b></div>`).join('')}<p class="sm mut" style="margin:.3rem 0 0">Lo que entra si todos pagan a tiempo.</p></div>` : ''}
   <div class="grid">${rapTiles(true, { 'pgo|cobrar|': pPl(g.length, 'cliente'), 'go|pmora|': mora ? pPl(mora, 'atrasado') : 'Nadie en mora' })}</div></main>`;
 }
 function vPGrp(o) { const c = pGrps().find(x => x.k === o.id); if (!c) return vPMenu(); return head(c.n, 'Préstamos', true) + `<main><div class="grid">${c.it.map(pTile).join('')}</div></main>`; }
@@ -1829,10 +1833,21 @@ const notasR = () => S.notasR || (S.notasR = ['Sin cebolla', 'Sin salsas', 'Sin 
 /* Cocina: lo pendiente en orden de llegada, letra grande, con minutos de espera. */
 function vCocina() {
   const q = cola().filter(p => !p.listo && p.items.some(i => i.n !== 'Domicilio'));
+  const prodD = (() => {
+    const dow = new Date().getDay(), hoy = dkey(), byDate = {};
+    S.ventas.forEach(v => { if (!v.items) return; const dk = dkey(v.ts); if (dk === hoy) return; if (new Date(dk + 'T12:00').getDay() !== dow) return; const o = byDate[dk] = byDate[dk] || {}; v.items.forEach(i => { if (i.pid != null) o[i.pid] = (o[i.pid] || 0) + (+i.c || 0); }); });
+    const dates = Object.keys(byDate); if (!dates.length) return '';
+    const sum = {}; dates.forEach(dk => { const o = byDate[dk]; for (const pid in o) sum[pid] = (sum[pid] || 0) + o[pid]; });
+    const rows = Object.keys(sum).map(pid => ({ pid, avg: sum[pid] / dates.length })).filter(x => x.avg >= 1).sort((a, b) => b.avg - a.avg).slice(0, 8).map(x => { const p = byId(S.productos, x.pid); return p ? { n: p.n, q: Math.round(x.avg) } : null; }).filter(Boolean);
+    if (!rows.length) return '';
+    const dnom = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'][dow];
+    return `<div class="card"><h2>Para preparar hoy</h2><p class="sm mut" style="margin:0 0 .4rem">Según lo que sueles vender los ${dnom} (promedio de ${pPl(dates.length, 'día')}).</p>${rows.map(r => `<div class="row sm"><div class="g">${esc(r.n)}</div><b>≈ ${fmt.format(r.q)}</b></div>`).join('')}</div>`;
+  })();
   return head('Cocina', q.length ? pPl(q.length, 'pedido') + ' por preparar' : 'Nada pendiente', true) + `<main>${q.length ? q.map(p => { const m = minDe(p.t0 || p.ts || Date.now()), e = byId(S.empleados, p.mes);
     return `<div class="card"><div class="row"><b style="font-size:1.25rem">${p.turno ? '#' + p.turno + ' · ' : ''}${esc(p.dom ? p.cli : p.n)}${p.dom ? (p.tipo === 'rec' ? ' 🏃' : ' 🛵') : ''}</b><b class="${m >= tPrep() ? 'bad' : 'mut'}">${m} min</b></div>${e ? `<span class="sm mut">${esc(e.n)}</span>` : ''}
     ${p.items.filter(i => i.n !== 'Domicilio').map(i => `<div style="font-size:1.15rem;margin:.35rem 0"><b>${i.c} ×</b> ${esc(i.n)}${i.nota ? `<div class="sm bad" style="margin-left:1.6rem">${esc(i.nota)}</div>` : ''}</div>`).join('')}
     <div class="grid2"><button class="btn p" data-a="listo" data-id="${p.id}">✓ Listo</button><button class="btn" data-a="comandaPrint" data-id="${p.id}">🖨️ Comanda</button></div></div>`; }).join('') : '<div class="card"><p class="mut">Cuando tomes un pedido aparece aquí, en orden de llegada.</p></div>'}
+  ${prodD}
   <div class="card"><label for="tprep">Avisar en rojo cuando un pedido lleve más de</label><select id="tprep" data-ch="tprep">${[10, 15, 20, 30, 45].map(n => `<option value="${n}"${tPrep() === n ? ' selected' : ''}>${n} minutos</option>`).join('')}</select></div></main>`;
 }
 
@@ -2220,7 +2235,7 @@ function revCats() { const dom = S.modos.dom; return [
     ['📋', 'Productos', 'Precio, costo y cuánto queda', 'go', 'carta'], ['🗂️', 'Mis categorías', 'Cervezas, licores, mecato…', 'go', 'cartacats'], ['💹', 'Ganancia por producto', 'Cuánto deja cada uno', 'go', 'margen'],
     ['📤', 'Enviar lista de precios', 'En imagen o con precios, por WhatsApp', 'cartaShare'], ['📲', 'Enviar mis productos a otro teléfono', 'Para que mis vendedores tengan los mismos precios', 'listaEnv'], ['📥', 'Traer productos de Excel', 'Precios, costo y existencias', 'go', 'excel']] },
   { k: 'compras', e: '📦', n: 'Inventario', s: 'Existencias, conteo, lo que rota', it: [
-    ['📦', 'Inventario', 'Cuánto queda y cuánto vale', 'go', 'insumos'], ['📋', 'Contar inventario', 'Revisar lo que hay y hallar faltantes', 'go', 'conteo'], ['🔥', 'Qué se vende y qué no', 'Más vendidos y lo que está quieto', 'go', 'rota']] },
+    ['📦', 'Inventario', 'Cuánto queda y cuánto vale', 'go', 'insumos'], ['📋', 'Contar inventario', 'Revisar lo que hay y hallar faltantes', 'go', 'conteo'], ['🔥', 'Qué se vende y qué no', 'Más vendidos y lo que está quieto', 'go', 'rota'], S.neg.tipo === 'Licorería' && ['🍾', 'Envases retornables', 'Botellas y canastas que te deben devolver', 'go', 'envases']] },
   { k: 'prov', e: '🚚', n: 'Proveedores y compras', s: 'Pedidos, lista, facturas, lo que debo', it: [
     ['🚚', 'Proveedores', 'A quién le compro y cuánto', 'go', 'provs'], ['🛒', 'Lista de compras', 'Lo que hay que comprar', 'go', 'lista'], ['🧾', 'Leer factura', 'Foto de una compra', 'ocrSrc', '', 'factura'],
     ['🏷️', 'Promociones', 'Dónde sale más barato', 'go', 'promos'], ['🏦', 'Yo debo', 'Proveedores, préstamos, cuotas', 'go', 'deudas']] },
@@ -2240,6 +2255,25 @@ VIEWS.rota = vRota;
 function vMargen() { const l = S.productos.filter(p => !(p.combo || []).length).map(p => { const c = costoPlato(p); return { p, c, g: p.p - c, pct: c > 0 && p.p > 0 ? Math.round((p.p - c) / p.p * 100) : null }; }).sort((a, b) => (a.pct == null) - (b.pct == null) || a.pct - b.pct);
   return head('Ganancia por producto', 'De menor a mayor ganancia', true) + '<main>' + (l.length ? '<div class="card">' + l.map(x => '<div class="li" data-a="prod" data-id="' + x.p.id + '"><div class="g"><b>' + esc(x.p.n) + '</b><span class="sm mut">' + (x.pct == null ? 'Falta el costo' : 'Vendo a ' + money(x.p.p) + ' · me cuesta ' + money(Math.round(x.c))) + '</span></div><b class="' + (x.pct == null ? 'mut' : x.g <= 0 ? 'bad' : 'ok') + '">' + (x.pct == null ? '—' : money(Math.round(x.g)) + ' · ' + x.pct + '%') + '</b></div>').join('') + '</div><p class="sm mut">Toca un producto para corregir su precio o su costo.</p>' : '<div class="empty">Todavía no hay productos.</div>') + '</main>'; }
 VIEWS.margen = vMargen;
+
+/* Licorería a fondo: envases retornables (botellas y canastas que prestas y te deben devolver). */
+function vEnvases() {
+  const mov = S.envases || [], bal = {};
+  mov.forEach(m => { const key = norm(m.cli) + '|' + norm(m.tipo), o = bal[key] = bal[key] || { cli: m.cli, tipo: m.tipo, n: 0 }; o.n += (+m.cant || 0); });
+  const out = Object.values(bal).filter(o => o.n > 0).sort((a, b) => a.cli.localeCompare(b.cli) || a.tipo.localeCompare(b.tipo)), tot = out.reduce((s, o) => s + o.n, 0);
+  return head('Envases retornables', 'Botellas y canastas que prestas', true) + `<main>
+  <div class="card hero"><h2>Por devolverte</h2><div class="big">${fmt.format(tot)}</div><p class="sm" style="margin:.3rem 0 0">${pPl(out.length, 'cuenta')} con envases afuera</p></div>
+  <button class="btn w p" data-a="envaseNew">＋ Registrar envases prestados</button>
+  ${out.length ? `<div class="card"><h2>Quién tiene qué</h2>${out.map(o => `<div class="li"><div class="g"><b>${esc(o.cli)}</b><span class="sm mut">${fmt.format(o.n)} × ${esc(o.tipo)}</span></div><button class="btn s p" data-a="envaseDev" data-k="${esc(o.cli)}" data-m="${esc(o.tipo)}">Devolvió</button></div>`).join('')}</div>` : '<div class="card"><p class="mut">Nadie tiene envases tuyos afuera. Cuando prestes canastas o botellas, anótalas aquí y la app te dice cuántas te deben devolver.</p></div>'}
+  </main>`;
+}
+VIEWS.envases = vEnvases;
+Object.assign(A, {
+  envaseNew: () => sheet(`<h3>🍾 Envases prestados</h3>${fld('¿A quién?', 'ecli', '', 'placeholder="Nombre del cliente o tienda"')}${fld('¿Qué? (canasta, botella, garrafa…)', 'etipo', 'Canasta')}${fld('¿Cuántos?', 'ecant', '', 'inputmode="numeric"')}<button class="btn w p" data-a="envaseNewOk">Guardar</button><button class="btn w" data-a="inbLater">Cancelar</button>`),
+  envaseNewOk: () => { const cli = val('ecli').trim(), tipo = val('etipo').trim() || 'Envase', cant = num(val('ecant')); if (!cli || cant <= 0) return toast('Pon a quién y cuántos'); (S.envases = S.envases || []).push({ id: uid(), cli, tipo, cant, ts: Date.now() }); done('Anotado: ' + cant + ' × ' + tipo); },
+  envaseDev: d => { const cli = d.k, tipo = d.m, deb = (S.envases || []).filter(m => norm(m.cli) === norm(cli) && norm(m.tipo) === norm(tipo)).reduce((s, m) => s + (+m.cant || 0), 0); sheet(`<h3>↩️ ${esc(cli)} devolvió</h3><p class="sm mut">${esc(tipo)}: tiene ${fmt.format(deb)} afuera.</p>${fld('¿Cuántos devolvió?', 'edev', deb, 'inputmode="numeric"')}<button class="btn w p" data-a="envaseDevOk" data-k="${esc(cli)}" data-m="${esc(tipo)}">Guardar</button><button class="btn w" data-a="inbLater">Cancelar</button>`); },
+  envaseDevOk: d => { const n = num(val('edev')); if (n <= 0) return toast('Pon cuántos devolvió'); (S.envases = S.envases || []).push({ id: uid(), cli: d.k, tipo: d.m, cant: -n, ts: Date.now() }); done(d.k + ' devolvió ' + n); }
+});
 
 /* ================= v1.5 · Licorería a fondo: inventario con valor, conteo y existencias desde Excel ================= */
 const invRows = () => S.productos.filter(p => revIns(p)).map(p => ({ p, i: revIns(p) }));
