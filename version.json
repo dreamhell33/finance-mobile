@@ -2,6 +2,6 @@
   "versionCode": 14,
   "versionName": "1.11",
   "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.11/finance.apk",
-  "sha256": "",
+  "sha256": "53e6539db3ac533e665f69c2618ea3524538537fa75d45c9ee69b52471ea5d56",
   "notas": "Versión actual. Para publicar una actualización, sube el APK nuevo como Release en GitHub, pon aquí su versionCode (mayor), su versionName, la URL del APK y su SHA-256."
 }
