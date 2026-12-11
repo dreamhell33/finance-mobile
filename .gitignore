@@ -1,0 +1,29 @@
+# --- Compilación y herramientas ---
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+captures/
+.cxx/
+
+# --- Llaves y secretos: NUNCA se suben (como en Amire) ---
+# Clave de firma del APK y sus contraseñas.
+*.jks
+*.keystore
+keystore.properties
+# Clave privada del emisor de licencias (solo en la edición Técnico, que nunca se entrega).
+app/src/tecnico/assets/issuer_private.txt
+issuer_private.txt
+
+# --- APK y salidas (se publican como Release, no en el código) ---
+*.apk
+*.aab
+
+# --- Otros secretos y basura ---
+*.dhkey
+*.dhidentity
+.DS_Store
+Thumbs.db
