@@ -234,7 +234,7 @@ function vVender(o) {
   ${filtroCarta()}<div class="grid">${rev() ? '<button class="tile" data-a="codScan" data-m="sell"><span class="e">🏷️</span>Leer código de barras</button>' : ''}${cartaOrd().map(p => `<button class="tile" data-n="${norm(p.n)}" data-c="${esc(p.cat || '')}"${qF ? oculto(p.n) : catF && p.cat !== catF ? ' style="display:none"' : ''} data-a="add" data-id="${p.id}">${esc(p.n)}<small>${money(p.p)}${revQ(p)}</small></button>`).join('')}
    <button class="tile" data-a="libre"><span class="e">＋</span>Otro valor</button><button class="tile" data-a="ocrSrc" data-m="comanda"><span class="e">📷</span>Leer o pegar pedido</button></div>
   ${items.length ? `<div class="card" style="margin-top:.8rem"><h2>${mesa ? 'Pedido' : 'Cuenta'}</h2>${items.map((i, k) => `<div class="li"><div class="g" data-a="nota" data-k="${k}"><b>${esc(i.n)}</b><span class="sm mut">${money(i.p * i.c)}${i.nota ? ' · ' + esc(i.nota) : mesa ? ' · tocar para nota' : ''}</span></div>
-   <div class="qty"><button data-a="qty" data-k="${k}" data-d="-1">−</button><span>${i.c}</span><button data-a="qty" data-k="${k}" data-d="1">+</button></div></div>`).join('')}</div>` : ''}
+   <div class="qty"><button data-a="qty" data-k="${k}" data-d="-1">−</button><button class="qn" data-a="qtySet" data-k="${k}">${i.c}</button><button data-a="qty" data-k="${k}" data-d="1">+</button></div></div>`).join('')}</div>` : ''}
   ${mesa && !mesa.dom && !items.length ? `<button class="btn w d" data-a="mesaDel" data-id="${mesa.id}">Quitar esta mesa</button>` : ''}
   </main><div class="foot"><div class="g"><span class="sm mut">Total</span><div class="big">${money(t)}</div></div>
   ${mesa && items.length ? '<button class="btn s" data-a="mesaMas">⋯ Más</button><button class="btn s" data-a="recibo">🖨️ Cuenta</button>' : ''}
@@ -688,6 +688,9 @@ const A = {
   libre: () => sheet(`<h3>Otro valor</h3>${fld('¿Cuánto?', 'lv', '', 'inputmode="numeric"')}${fld('¿Qué fue? (opcional)', 'ln', '')}<button class="btn w p" data-a="libreOk">Añadir</button>`),
   libreOk: () => { const m = num(val('lv')); if (!m) return toast('Escribe el valor'); marcar(); orden().push({ n: val('ln') || 'Venta', p: m, c: 1 }); done(); },
   qty: d => { const o = orden(), i = o[+d.k]; i.c += +d.d; if (i.c <= 0) o.splice(+d.k, 1); save(); render(); },
+  qtySet: d => { const i = orden()[+d.k]; if (!i) return; sheet(`<h3>${esc(i.n)}</h3><label for="qn">¿Cuántos?</label><input id="qn" inputmode="decimal" value="${i.c}" style="font-size:1.6rem;text-align:center"><div class="grid" style="grid-template-columns:repeat(5,1fr);gap:.4rem;margin:.6rem 0">${[1, 2, 3, 4, 5, 6, 10, 12, 24, 30].map(n => `<button class="btn s" data-a="qtyQuick" data-n="${n}">${n}</button>`).join('')}</div><button class="btn w p" data-a="qtySetOk" data-k="${d.k}">Guardar</button>`); },
+  qtyQuick: d => { const e = document.getElementById('qn'); if (e) e.value = d.n; },
+  qtySetOk: d => { const o = orden(), i = o[+d.k]; if (!i) return; const n = dec(val('qn')); if (n <= 0) o.splice(+d.k, 1); else i.c = n; save(); closeSheet(); render(); },
   nota: d => { const i = orden()[+d.k]; sheet(`<h3>${esc(i.n)}</h3>${fld('Nota para la cocina', 'nt', i.nota, 'placeholder="Ej. sin cebolla"')}<button class="btn w p" data-a="notaOk" data-k="${d.k}">Guardar</button>`); },
   notaOk: d => { orden()[+d.k].nota = val('nt'); done(); },
   comanda: () => { const m = pedido(cur()); const t = `${m.n}\n` + (m.dom ? `📍 ${m.dir}${m.tel ? '\n📞 ' + m.tel : ''}\n` : '') + m.items.map(i => `${i.c} x ${i.n}${i.nota ? ' (' + i.nota + ')' : ''}`).join('\n'); NB ? NB.share(t) : toast(t); },
