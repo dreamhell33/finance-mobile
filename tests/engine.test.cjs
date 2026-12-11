@@ -72,5 +72,16 @@ is(nada.items.length === 0 && nada.no.length === 1, 'comanda: lo que no reconoce
 
 eq(items('arroz con pollo'), [{ pid: 'ar', n: 'Arroz con pollo', p: 15000, c: 1 }], 'comanda: no rompe un nombre de varias palabras');
 
+/* --- ventasCount (para mostrar lo más vendido primero) --- */
+const DIA = 86400000, AHORA = 1000 * DIA;
+const VENTAS = [
+  { ts: AHORA - 1 * DIA, items: [{ pid: 'g1', c: 5 }, { pid: 'p1', c: 2 }] },
+  { ts: AHORA - 2 * DIA, items: [{ pid: 'g1', c: 3 }] },
+  { ts: AHORA - 40 * DIA, items: [{ pid: 'h2', c: 10 }] }   // fuera de la ventana de 30 días
+];
+eq(E.ventasCount(VENTAS, 30, AHORA), { g1: 8, p1: 2 }, 'ventasCount: suma por producto y descarta lo más viejo que 30 días');
+is(Object.keys(E.ventasCount([], 30, AHORA)).length === 0, 'ventasCount: sin ventas devuelve vacío');
+is(Object.keys(E.ventasCount(VENTAS, 30, AHORA)).indexOf('h2') < 0, 'ventasCount: no cuenta ventas fuera de la ventana');
+
 console.log('\n' + ok + ' pasaron, ' + bad + ' fallaron');
 process.exit(bad ? 1 : 0);

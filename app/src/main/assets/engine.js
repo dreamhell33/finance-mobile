@@ -84,5 +84,16 @@
     return { items: items, no: no };
   }
 
-  return { norm: norm, sing: sing, NUMS: NUMS, lev: lev, tokHit: tokHit, calza: calza, montos: montos, cant: cant, leerComanda: leerComanda };
+  // Cuántas unidades se vendió cada producto en los últimos `days` días (por pid).
+  // Sirve para mostrar primero lo más vendido al armar una factura.
+  function ventasCount(ventas, days, now) {
+    var since = (now || Date.now()) - (days || 30) * 86400000, c = {};
+    (ventas || []).forEach(function (v) {
+      if (!v || !v.items || v.ts < since) return;
+      v.items.forEach(function (i) { if (i && i.pid != null) c[i.pid] = (c[i.pid] || 0) + (+i.c || 0); });
+    });
+    return c;
+  }
+
+  return { norm: norm, sing: sing, NUMS: NUMS, lev: lev, tokHit: tokHit, calza: calza, montos: montos, cant: cant, leerComanda: leerComanda, ventasCount: ventasCount };
 });

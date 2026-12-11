@@ -368,7 +368,11 @@ function vMesasCfg() {
 /* ---------- Categorías de lo que se vende: las crea y nombra el cliente ---------- */
 function prodCats() { const c = (S.pcats || []).slice(); S.productos.forEach(p => { if (p.cat && !c.includes(p.cat)) c.push(p.cat); }); return c; }
 const catUse = n => { n = String(n || '').trim(); if (!n) return ''; const e = prodCats().find(c => norm(c) === norm(n)); if (e) n = e; S.pcats = prodCats(); if (!S.pcats.includes(n)) S.pcats.push(n); return n; };
-const cartaOrd = () => { const c = prodCats(), o = p => { const i = c.indexOf(p.cat); return i < 0 ? 999 : i; }; return S.productos.slice().sort((a, b) => o(a) - o(b)); };
+const cartaOrd = () => { const c = prodCats(), o = p => { const i = c.indexOf(p.cat); return i < 0 ? 999 : i; }; const base = S.productos.slice().sort((a, b) => o(a) - o(b));
+  if (catF || qF) return base;                                   /* dentro de una categoría o buscando: orden normal */
+  const f = window.FinanceEngine.ventasCount(S.ventas || [], 30, Date.now());
+  return base.slice().sort((a, b) => (f[b.id] || 0) - (f[a.id] || 0)); /* estable: lo más vendido primero, empates mantienen el orden por categoría */
+};
 function vCartaCats() { const c = prodCats(), n = k => S.productos.filter(p => (p.cat || '') === k).length, sin = n('');
   return head('Mis categorías', 'Agrupa lo que vendes con los nombres que tú quieras', true) + `<main><div class="card"><h2>Nueva categoría</h2>${fld('Nombre', 'cn', '', 'placeholder="Ej. Almuerzos, Bebidas frías, Para llevar…"')}<button class="btn w p" data-a="catNew">＋ Crear</button></div>
   ${c.length ? `<div class="card"><h2>En este orden aparecen al vender</h2>${c.map((k, i) => `<div class="li"><div style="display:flex;flex-direction:column;gap:.2rem"><button class="btn" style="padding:.1rem .6rem" data-a="catMove" data-i="${i}" data-m="-1">▲</button><button class="btn" style="padding:.1rem .6rem" data-a="catMove" data-i="${i}" data-m="1">▼</button></div><div class="g" data-a="catProds" data-i="${i}"><b>${esc(k)}</b><span class="sm mut">${pPl(n(k), 'producto')} · toca para elegirlos</span></div><button class="btn" data-a="catRen" data-i="${i}">✏️</button><button class="btn d" data-a="catDelAsk" data-i="${i}">✕</button></div>`).join('')}</div>` : '<div class="empty">Aún no tienes categorías. Crea la primera arriba: puedes llamarlas como quieras.</div>'}
