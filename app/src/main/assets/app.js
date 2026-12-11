@@ -2033,7 +2033,7 @@ const giroTech = () => LIC.tech ? '<button class="btn w p" data-a="go" data-v="g
 A.giroSet = d => { if (!LIC.tech) return; const t = GIROS[d.k]; if (!t) return;
   if (S.neg.tipo !== t) { const box = S.gbox = S.gbox || {}, old = S.neg.tipo || 'Otro'; box[old] = {}; GBOX.forEach(k => { box[old][k] = S[k]; });
     const nw = box[t]; GBOX.forEach(k => { S[k] = nw ? nw[k] : k === 'rap' ? null : k === 'negocio' ? '' : k === 'vend' ? { n: '', jefe: '' } : []; }); delete box[t];
-    S.neg.tipo = t; S.setup = true; const sim = d.k === 'emprende'; S.simple = sim; S.neg.solo = sim; S.modos = { venta: true, mesas: d.k === 'comida', dom: d.k === 'comida', personal: false }; if (rev()) { S.modos.mesas = false; S.modos.dom = false; } if (!S.negocio) S.negocio = t + ' de muestra'; cargarEj(); }
+    S.neg.tipo = t; S.setup = true; const sim = d.k === 'emprende', food = d.k === 'comida' || d.k === 'cafeteria'; S.simple = sim; S.neg.solo = sim; S.modos = { venta: true, mesas: food, dom: food, personal: false }; if (rev()) { S.modos.mesas = false; S.modos.dom = false; } if (!S.negocio) S.negocio = t + ' de muestra'; cargarEj(); }
   muestra(); save(); A.area({ k: 'N' }); toast('Viendo: ' + t); };
 /* Técnico: cada negocio abre con un poco de todo (ventas de la semana, gastos, fiados, proveedores, socios, existencias) para mostrarlo sin llenar nada. */
 function muestra() { if (!LIC.tech || S.ventas.length || !S.productos.length) return; const D = 864e5, now = Date.now(), pr = S.productos, R = rev(); let r = 11; const rnd = n => { r = (r * 9301 + 49297) % 233280; return Math.floor(r / 233280 * n); };
