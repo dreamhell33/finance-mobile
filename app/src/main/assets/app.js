@@ -1985,7 +1985,7 @@ function demoData() {
   S.insumos = [['Pan de hamburguesa', 'unidades', 60, 30, 700], ['Salchicha', 'unidades', 45, 40, 1200], ['Carne molida', 'kilos', 6, 4, 24000], ['Papa', 'kilos', 18, 10, 2800], ['Queso', 'kilos', 2, 3, 22000]].map(x => ({ id: uid(), n: x[0], u: x[1], stock: x[2], min: x[3], merma: 0, lotes: [], cu: x[4] }));
   S.fijos = [{ id: uid(), n: 'Arriendo', m: 800000, dia: 5 }, { id: uid(), n: 'Luz', m: 180000, dia: 15 }, { id: uid(), n: 'Gas', m: 95000, dia: 20 }];
   let r = 7; const rnd = n => { r = (r * 9301 + 49297) % 233280; return Math.floor(r / 233280 * n); };
-  for (let d = 6; d >= 0; d--) for (let k = 0; k < (d ? 14 : 22) + rnd(6); k++) {
+  for (let d = 14; d >= 0; d--) for (let k = 0; k < (d ? 14 : 22) + rnd(6); k++) {
     const its = [it(pr[rnd(6)], 1 + rnd(2)), it(pr[6 + rnd(3)], 1 + rnd(2))], dom = rnd(4) === 0, ts = new Date(now - d * D).setHours(11 + rnd(d ? 10 : Math.max(1, new Date().getHours() - 11)), rnd(60), 0, 0);
     if (dom) its.push({ n: 'Domicilio', p: 4000, c: 1 });
     S.ventas.push({ id: uid(), num: ++S.nfac, ts, prop: !dom && rnd(3) === 0 ? 2000 : 0, mes: dom ? emp[1 + rnd(2)].id : emp[0].id, dom, dir: dom ? 'Cra ' + (3 + rnd(20)) + ' # ' + (10 + rnd(40)) + '-' + (5 + rnd(60)) : '', costo: its.reduce((s, i) => { const p = byId(pr, i.pid); return s + (p ? p.costo * i.c : 0); }, 0), items: its, total: total(its), desc: 0, pago: rnd(4) === 0 ? 'transfer' : 'efectivo', mesa: dom ? '' : 'Mesa ' + (1 + rnd(8)), cli: '', ref: '' });
