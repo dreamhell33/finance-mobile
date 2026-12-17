@@ -1558,11 +1558,19 @@ function xPrep(sheets, name) {
   V.stack = V.stack.filter(x => x.v !== 'excel'); go('excel');
 }
 async function xLoad(name, buf) {
+  // Reconoce el archivo por su CONTENIDO, no solo por el nombre: así entran los .xlsx
+  // que llegan de Google Drive/WhatsApp con nombre raro, sin extensión o en mayúsculas.
+  const nm = String(name || '').toLowerCase().split('?')[0].trim();
   try {
-    if (/\.xls$/i.test(name)) return toast('Ese es el formato viejo de Excel (.xls). Ábrelo y usa «Guardar como» .xlsx o CSV.');
-    if (/\.(csv|txt)$/i.test(name)) return xPrep(readCsv(buf, name), name);
-    if (typeof DecompressionStream === 'undefined') return toast('Este teléfono no puede abrir .xlsx. Guarda el archivo como CSV e inténtalo de nuevo.');
-    xPrep(await readXlsx(buf), name);
+    const u8 = new Uint8Array(buf);
+    const esZip = u8[0] === 0x50 && u8[1] === 0x4b;   // "PK": todo .xlsx (y .xlsm) es un ZIP
+    const esXlsViejo = u8[0] === 0xd0 && u8[1] === 0xcf; // .xls viejo (binario)
+    if (esZip || /\.(xlsx|xlsm|xltx)$/.test(nm)) {
+      if (typeof DecompressionStream === 'undefined') return toast('Este teléfono no puede abrir .xlsx. Guarda el archivo como CSV e inténtalo de nuevo.');
+      return xPrep(await readXlsx(buf), name);
+    }
+    if (esXlsViejo || /\.xls$/.test(nm)) return toast('Ese es el formato viejo de Excel (.xls). Ábrelo y usa «Guardar como» .xlsx o CSV.');
+    return xPrep(readCsv(buf, name), name); // .csv, .txt o cualquier texto con columnas
   } catch (e) { toast('No pude leer el archivo. Debe ser .xlsx o CSV.'); }
 }
 const xcell = (r, k) => k == null || k < 0 ? '' : r[k] == null ? '' : r[k];
@@ -1576,7 +1584,7 @@ function vExcel() {
    ${xokSheet(s) ? `<p class="sm mut" style="margin:.5rem 0 .2rem">Así quedarían las primeras filas:</p>${s.data.slice(0, 3).map(r => `<div class="li sm"><div class="g">${XT[s.tipo].f.filter(f => s.map[f] >= 0).map(f => { const v = xcell(r, s.map[f]); return esc(f === 'fecha' ? (xdate(v) ? fdate(dkey(xdate(v))) : '¿fecha?') : ['precio', 'costo', 'total', 'debe', 'prestado', 'apagar', 'saldo', 'cuota'].includes(f) ? money(xnum(v)) : String(v)); }).join(' · ')}</div></div>`).join('')}` : '<p class="sm bad">Falta indicar una columna obligatoria (*).</p>'}` : ''}</div>`).join('')}
   <button class="btn w p" data-a="xlImport"${xl.sheets.some(xokSheet) ? '' : ' disabled style="opacity:.4"'}>Importar</button><button class="btn w" data-a="xlCancel">Cancelar</button>`
   : `${inbCard()}<div class="card"><p>Si ya llevas tu negocio en Excel, tráelo aquí. La app lee el archivo y acomoda sola:</p><div class="li"><span>📋</span><div class="g">La carta con precios y costos</div></div><div class="li"><span>🥫</span><div class="g">Los insumos o inventario</div></div><div class="li"><span>💵</span><div class="g">Las ventas y los gastos por fecha</div></div><div class="li"><span>🤝</span><div class="g">Los clientes que te deben y lo que prestaste</div></div><div class="li"><span>🏦</span><div class="g">Tus préstamos y deudas, con cuotas</div></div>
-   <p class="sm mut">Sirven archivos .xlsx y CSV. La primera fila de cada hoja debe tener los títulos (Producto, Precio, Fecha…). Tu archivo no se modifica.</p><button class="btn w p" data-a="xlPick">Elegir archivo</button><input type="file" id="xlf" accept=".xlsx,.csv,.txt" hidden></div>
+   <p class="sm mut">Sirven archivos .xlsx y CSV. La primera fila de cada hoja debe tener los títulos (Producto, Precio, Fecha…). Tu archivo no se modifica.</p><button class="btn w p" data-a="xlPick">Elegir archivo</button><input type="file" id="xlf" accept=".xlsx,.xlsm,.xls,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/octet-stream,*/*" hidden></div>
   ${S.impLast ? `<div class="card"><h2>Última importación</h2><p class="sm">${esc(S.impLast.t)}</p><button class="btn w d" data-a="xlUndo">Deshacer esa importación</button></div>` : ''}`}
   </main>`;
 }
