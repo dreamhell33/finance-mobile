@@ -1,7 +1,7 @@
 {
-  "versionCode": 15,
-  "versionName": "1.12",
-  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.12/finance.apk",
-  "sha256": "09819a8143321a5f1567ec0d333fe04fbe91d589ed46dd690857b80590121f96",
-  "notas": "Versión actual. Para publicar una actualización, sube el APK nuevo como Release en GitHub, pon aquí su versionCode (mayor), su versionName, la URL del APK y su SHA-256."
+  "versionCode": 16,
+  "versionName": "1.13",
+  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.13/finance.apk",
+  "sha256": "474cf479802b191875e0dcea2af6a699a8d72577c536130ed24855ca4152a51d",
+  "notas": "Ahora reconoce los Excel que llegan de Google Drive o WhatsApp aunque tengan otro nombre. Instálala sobre la que ya tienes; tus datos no se tocan."
 }
