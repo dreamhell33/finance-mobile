@@ -1473,45 +1473,84 @@ function xdate(v) {
   m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/); if (m) return new Date(+m[3] < 100 ? 2000 + +m[3] : +m[3], +m[2] - 1, +m[1], 12).getTime();
   return 0;
 }
-/* Lector de .xlsx: es un ZIP con XML adentro. Se descomprime con el motor del propio navegador. */
+/* Lector de .xlsx: es un ZIP con XML adentro. Se descomprime con el motor del propio navegador.
+   Tolerante: si el directorio central viene raro (exportaciones de sistemas/POS, bytes extra
+   al inicio, descriptores de datos) recorre las cabeceras locales para no dejar de leer el archivo. */
 async function unzip(buf) {
-  const dv = new DataView(buf), u8 = new Uint8Array(buf), files = {}; let i = u8.length - 22;
-  while (i >= 0 && dv.getUint32(i, true) !== 0x06054b50) i--; if (i < 0) throw new Error('zip');
-  let p = dv.getUint32(i + 16, true); const n = dv.getUint16(i + 10, true);
-  for (let k = 0; k < n && dv.getUint32(p, true) === 0x02014b50; k++) {
-    const nl = dv.getUint16(p + 28, true), name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl)).replace(/\\/g, '/');
-    files[name] = { method: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) };
-    p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder(), files = {};
+  // 1) Vía normal: el directorio central, al final del ZIP.
+  let i = u8.length - 22;
+  while (i >= 0 && dv.getUint32(i, true) !== 0x06054b50) i--;
+  if (i >= 0) {
+    let p = dv.getUint32(i + 16, true); const n = dv.getUint16(i + 10, true);
+    for (let k = 0; k < n && p + 46 <= u8.length && dv.getUint32(p, true) === 0x02014b50; k++) {
+      const nl = dv.getUint16(p + 28, true), name = td.decode(u8.subarray(p + 46, p + 46 + nl)).replace(/\\/g, '/');
+      files[name] = { method: dv.getUint16(p + 10, true), size: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) };
+      p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+    }
   }
-  return async name => {
+  // 2) Respaldo: si el paso 1 no sirvió (sin directorio, o los offsets no apuntan a una
+  //    cabecera local por bytes al inicio), recorrer las cabeceras locales una por una.
+  const okCentral = Object.keys(files).length && Object.values(files).every(f => f.off + 4 <= u8.length && dv.getUint32(f.off, true) === 0x04034b50);
+  if (!okCentral) {
+    for (const k in files) delete files[k];
+    let q = 0; while (q + 4 <= u8.length && dv.getUint32(q, true) !== 0x04034b50) q++;
+    while (q + 30 <= u8.length && dv.getUint32(q, true) === 0x04034b50) {
+      const method = dv.getUint16(q + 8, true), csize = dv.getUint32(q + 18, true), nl = dv.getUint16(q + 26, true), el = dv.getUint16(q + 28, true);
+      const name = td.decode(u8.subarray(q + 30, q + 30 + nl)).replace(/\\/g, '/'), data = q + 30 + nl + el;
+      let end; if (csize) end = data + csize;
+      else { let r = data; while (r + 4 <= u8.length && dv.getUint32(r, true) !== 0x04034b50 && dv.getUint32(r, true) !== 0x02014b50) r++; end = r; }
+      if (name && !name.endsWith('/')) files[name] = { method, dataAt: data, end };
+      q = end;
+    }
+    if (!Object.keys(files).length) throw new Error('zip');
+  }
+  const getter = async name => {
     const f = files[name]; if (!f) return '';
-    const st = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), data = u8.subarray(st, st + f.size);
-    if (f.method === 0) return new TextDecoder().decode(data);
-    return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    let st, end;
+    if (f.dataAt != null) { st = f.dataAt; end = f.end; }
+    else { st = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true); end = st + f.size; }
+    const data = u8.subarray(st, end);
+    if (f.method === 0) return td.decode(data);
+    try { return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text(); } catch (e) { return ''; }
   };
+  getter.list = Object.keys(files);
+  return getter;
 }
 const xdoc = t => new DOMParser().parseFromString(t, 'application/xml');
+/* El id de relación puede venir con otro prefijo de espacio de nombres (no siempre "r:id"). */
+const relId = sh => { let id = sh.getAttribute('r:id'); if (!id) for (const a of sh.attributes) if (a.localName === 'id' || /(^|:)id$/.test(a.nodeName)) { id = a.value; break; } return id; };
 async function readXlsx(buf) {
   const get = await unzip(buf), wb = xdoc(await get('xl/workbook.xml')), rels = xdoc(await get('xl/_rels/workbook.xml.rels')), relMap = {};
   [...rels.getElementsByTagName('Relationship')].forEach(r => relMap[r.getAttribute('Id')] = r.getAttribute('Target'));
   const sst = [...xdoc(await get('xl/sharedStrings.xml') || '<a/>').getElementsByTagName('si')].map(si => [...si.getElementsByTagName('t')].map(t => t.textContent).join(''));
+  const readSheet = async (name, path) => {
+    try {
+      const x = await get(path); if (!x) return null; const rows = [];
+      for (const r of [...xdoc(x).getElementsByTagName('row')].slice(0, 5000)) {
+        const row = [];
+        for (const c of [...r.getElementsByTagName('c')]) {
+          const ref = (c.getAttribute('r') || '').replace(/\d/g, ''); let ci = 0; for (const ch of ref) ci = ci * 26 + ch.charCodeAt(0) - 64;
+          const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], is = c.getElementsByTagName('is')[0];
+          let val = is ? is.textContent : v ? v.textContent : '';
+          if (t === 's') val = sst[+val] || ''; else if (!is && t !== 'str' && t !== 'b' && val !== '' && !isNaN(val)) val = +val;
+          row[(ci || row.length + 1) - 1] = val;
+        }
+        for (let k = 0; k < row.length; k++) if (row[k] == null) row[k] = '';
+        if (row.some(v => v !== '')) rows.push(row);
+      }
+      return { n: name || 'Hoja', rows };
+    } catch (e) { return null; }
+  };
   const out = [];
   for (const sh of [...wb.getElementsByTagName('sheet')]) {
-    let tg = relMap[sh.getAttribute('r:id')] || ''; tg = tg.startsWith('/') ? tg.slice(1) : 'xl/' + tg;
-    const x = await get(tg); if (!x) continue; const rows = [];
-    for (const r of [...xdoc(x).getElementsByTagName('row')].slice(0, 5000)) {
-      const row = [];
-      for (const c of [...r.getElementsByTagName('c')]) {
-        const ref = (c.getAttribute('r') || '').replace(/\d/g, ''); let ci = 0; for (const ch of ref) ci = ci * 26 + ch.charCodeAt(0) - 64;
-        const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0], is = c.getElementsByTagName('is')[0];
-        let val = is ? is.textContent : v ? v.textContent : '';
-        if (t === 's') val = sst[+val] || ''; else if (!is && t !== 'str' && t !== 'b' && val !== '' && !isNaN(val)) val = +val;
-        row[(ci || row.length + 1) - 1] = val;
-      }
-      for (let k = 0; k < row.length; k++) if (row[k] == null) row[k] = '';
-      if (row.some(v => v !== '')) rows.push(row);
-    }
-    out.push({ n: sh.getAttribute('name') || 'Hoja', rows });
+    let tg = relMap[relId(sh)] || ''; tg = tg ? (tg.startsWith('/') ? tg.slice(1) : 'xl/' + tg) : '';
+    const s = tg ? await readSheet(sh.getAttribute('name'), tg) : null; if (s) out.push(s);
+  }
+  // Respaldo: si por relaciones no salió ninguna hoja, leer los worksheets directamente.
+  if (!out.length) {
+    const ws = get.list.filter(f => /xl\/worksheets\/sheet[^/]*\.xml$/i.test(f)).sort();
+    for (let k = 0; k < ws.length; k++) { const s = await readSheet('Hoja ' + (k + 1), ws[k]); if (s) out.push(s); }
   }
   return out;
 }

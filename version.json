@@ -1,7 +1,7 @@
 {
-  "versionCode": 17,
-  "versionName": "1.14",
-  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.14/finance.apk",
-  "sha256": "cdaae404511932abec1fbcec78e20d644f3dbc6792cb8ba422d09e40bbe07e25",
-  "notas": "Mejoras internas y de mantenimiento. Instálala sobre la que ya tienes; tus datos no se tocan."
+  "versionCode": 18,
+  "versionName": "1.15",
+  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.15/finance.apk",
+  "sha256": "68fb014e4235983668d7495349ae5eac3a1389ec64d6afa7357c0c867fc573d9",
+  "notas": "Importar Excel desde el celular ahora acepta muchos más archivos: los que exportan los sistemas de inventario/POS, con varias hojas, fórmulas y códigos. Instálala sobre la que ya tienes; tus datos no se tocan."
 }
