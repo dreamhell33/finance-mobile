@@ -1,7 +1,7 @@
 {
-  "versionCode": 19,
-  "versionName": "1.16",
-  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.16/finance.apk",
-  "sha256": "e62cbfaa181b5a09de05acbb6b81f7c237ae3d8fc7193d9daed151a9dbc94feb",
-  "notas": "Ahora puedes importar un Excel con contraseña: la app te la pide y lo abre solo dentro del teléfono (nada queda descifrado, así que si pierdes el celular nadie lo lee). Reconoce las columnas aunque estén desordenadas y, en préstamos, separa el dueño del dinero, quién cobra y el cliente, con el reparto por socio. Instálala sobre la que ya tienes; tus datos no se tocan."
+  "versionCode": 20,
+  "versionName": "1.17",
+  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.17/finance.apk",
+  "sha256": "c8e83299401201ab77f824e8a2f21398bf1a493f0de50763aa020e00beab1144",
+  "notas": "Pequeña mejora: en Ajustes → Actualizaciones ahora se explica que la app se actualiza sola, sin reinstalar nada y sin perder tus datos. Instálala sobre la que ya tienes."
 }
