@@ -493,6 +493,73 @@ class MainActivity : Activity() {
         fun doUpdate(url: String, sha256: String) {
             Updater.install(this@MainActivity, url, sha256) { st -> toWeb("window.financeUpdateState(" + jsStr(st) + ")") }
         }
+
+        // ----- Enlace EN VIVO con Finance PC por la red local (sin nube) -----
+        // El PC es el servidor; el teléfono (este método) es el cliente. La petición HTTP se hace
+        // AQUÍ, en nativo, para esquivar los límites del WebView (CORS y tráfico en claro a una IP LAN).
+        // La clave del QR es la contraseña del contenedor DHFINBK1: todo se cifra/descifra en memoria.
+
+        /** Verifica el emparejamiento: GET http://ip:puerto/ping?k=clave. Responde por window.financeLan. */
+        @JavascriptInterface
+        fun lanPing(reqId: String, base: String, keyHex: String) {
+            Thread {
+                val res = runCatching {
+                    val conn = (java.net.URL(base.trimEnd('/') + "/ping?k=" + keyHex).openConnection() as java.net.HttpURLConnection).apply {
+                        connectTimeout = 4000; readTimeout = 6000; requestMethod = "GET"
+                    }
+                    val code = conn.responseCode
+                    val body = (if (code in 200..299) conn.inputStream else conn.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+                    conn.disconnect()
+                    org.json.JSONObject().put("code", code).put("body", body).toString()
+                }.getOrElse { org.json.JSONObject().put("code", 0).put("err", it.message ?: "sin red").toString() }
+                lanDone(reqId, res)
+            }.start()
+        }
+
+        /** Intercambio de dos vías: cifra el paquete del teléfono, lo envía por POST /sync y descifra la
+         *  respuesta del PC. Entrega a la interfaz {ok, data(JSON en claro)} o {ok:false, err}. */
+        @JavascriptInterface
+        fun lanSync(reqId: String, base: String, keyHex: String, plainJson: String) {
+            Thread {
+                val res = runCatching {
+                    val payload = syncPack(plainJson, keyHex)
+                    val conn = (java.net.URL(base.trimEnd('/') + "/sync").openConnection() as java.net.HttpURLConnection).apply {
+                        connectTimeout = 5000; readTimeout = 25000; requestMethod = "POST"; doOutput = true
+                        setRequestProperty("x-dh-key", keyHex)
+                        setRequestProperty("content-type", "application/octet-stream")
+                    }
+                    conn.outputStream.use { it.write(payload) }
+                    val code = conn.responseCode
+                    if (code !in 200..299) {
+                        val e = conn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                        conn.disconnect(); throw RuntimeException(if (code == 401) "clave" else "HTTP $code $e")
+                    }
+                    val reply = conn.inputStream.use { it.readBytes() }
+                    conn.disconnect()
+                    org.json.JSONObject().put("ok", true).put("data", syncUnpack(reply, keyHex)).toString()
+                }.getOrElse { org.json.JSONObject().put("ok", false).put("err", it.message ?: "error").toString() }
+                lanDone(reqId, res)
+            }.start()
+        }
+    }
+
+    private fun lanDone(reqId: String, json: String) {
+        runOnUiThread { if (this::web.isInitialized) web.evaluateJavascript("window.financeLan&&window.financeLan(" + org.json.JSONObject.quote(reqId) + "," + org.json.JSONObject.quote(json) + ")", null) }
+    }
+
+    /** Contenedor DHFINBK1 (igual que la copia .dhfinance): MAGIC(8)+salt(16)+iv(12)+AES-256-GCM(tag al final). */
+    private fun syncPack(json: String, password: String): ByteArray {
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, backupKey(password, salt))
+        return MAGIC + salt + cipher.iv + cipher.doFinal(json.toByteArray(Charsets.UTF_8))
+    }
+
+    private fun syncUnpack(bytes: ByteArray, password: String): String {
+        require(bytes.size >= 40 && bytes.copyOfRange(0, 8).contentEquals(MAGIC))
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, backupKey(password, bytes.copyOfRange(8, 24)), GCMParameterSpec(128, bytes, 24, 12))
+        return String(cipher.doFinal(bytes, 36, bytes.size - 36), Charsets.UTF_8)
     }
 
     private fun toWeb(js: String) { runOnUiThread { if (this::web.isInitialized) web.evaluateJavascript(js, null) } }

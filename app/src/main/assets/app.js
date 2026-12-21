@@ -42,6 +42,7 @@ function load() {
 function save() {
   const j = JSON.stringify(S);
   if (NB) { NB.save(j); if (NB.setAlerts) NB.setAlerts(JSON.stringify(agenda())); } else localStorage.setItem('finance', j);
+  if (typeof lanOnSave === 'function') lanOnSave();
 }
 function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 2400); }
 function sheet(h) { $('#sheetbox').innerHTML = h; $('#sheet').hidden = false; const i = $('#sheetbox input'); if (i && !i.readOnly) setTimeout(() => i.focus(), 80); }
@@ -58,7 +59,7 @@ const fld = (l, id, v, a) => `<label for="${id}">${l}</label><input id="${id}" v
 const opts = (a, sel) => a.map(x => `<option${x === sel ? ' selected' : ''}>${esc(x)}</option>`).join('');
 /* WhatsApp del dueño de DREAMHELL para pedir o renovar la licencia (solo números, con 57). */
 /* Cada uso de la app (Negocio o Préstamos) lleva su propia licencia. */
-const MODS = { N: 'Negocio', P: 'Préstamos', NP: 'Negocio y Préstamos' }, L_FREE = ['mas', 'ajustes', 'setsec', 'licencia', 'acerca', 'cat', 'guia', 'datos'];
+const MODS = { N: 'Negocio', P: 'Préstamos', NP: 'Negocio y Préstamos' }, L_FREE = ['mas', 'ajustes', 'setsec', 'licencia', 'acerca', 'cat', 'guia', 'datos', 'link'];
 let licM = 'N';
 const LICM = m => LIC.tech ? { active: true, detail: LIC.detail } : (LIC.mods || {})[m] || { active: false, detail: '' };
 const licOk = m => !!LICM(m).active;
@@ -322,6 +323,7 @@ function cats() {
       ['🎯', 'Metas y ahorro', 'Apartar plata para algo', 'go', 'metas'],
       ['✅', 'Qué me falta', 'Lista de avance', 'go', 'negchk'],
       ['📥', 'Importar de Excel', 'Carta, inventario, ventas, deudas', 'go', 'excel']] });
+  c.push({ k: 'link', e: '🔗', n: 'Conectar con el PC', s: 'Sincronizar en vivo por WiFi o Tailscale', dir: 'link' });
   c.push({ k: 'ajustes', e: '⚙️', n: 'Ajustes', s: 'Apariencia, impresora, copia, PIN, licencia', dir: 'ajustes' });
   if (LIC.tech) c.push({ k: 'inicio', e: '🧭', n: 'Tipos de negocio', s: 'Ver otro negocio', act: 'area' });
   return c;
@@ -494,7 +496,7 @@ const SET_META = () => [
   ['recibo', '🧾', 'Recibo para imprimir', 'Título y mensaje del recibo'],
   ['impresora', '🖨️', 'Impresora de tirilla', 'Imprimir recibos por Bluetooth'],
   ['excel', '📥', 'Mis datos en Excel', 'Importar de Excel o CSV'],
-  ['copia', '💾', 'Copia de seguridad', 'Guardar y recuperar (Drive)'],
+  ['copia', '💾', 'Copia de seguridad', 'Guardar y recuperar (Drive u OneDrive)'],
   ['seguridad', '🔒', 'PIN', 'Proteger la app para abrir'],
   ['licencia', '🔑', 'Licencia', 'Ver o cambiar tu licencia'],
   ['guia', '🧭', 'Guía y ayuda', 'Repasar la app paso a paso'],
@@ -510,11 +512,11 @@ function setHtml(id) {
     case 'recibo': return `<div class="card"><h2>Recibo para imprimir</h2>${fld('Título', 'dti', S.doc.titulo)}${fld('Mensaje al final', 'dpi', S.doc.pie)}<button class="btn w s" data-a="docSave">Guardar</button><button class="btn w s" data-a="recibo" data-demo="1">Ver un recibo de ejemplo</button></div>`;
     case 'impresora': return `<div class="card"><h2>Impresora de tirilla</h2><p class="sm mut">${S.imp && S.imp.a ? 'Conectada: <b>' + esc(S.imp.n) + '</b> · papel de ' + (S.imp.w === 48 ? '80' : '58') + ' mm. Recibos, cuentas y comandas salen directo por ella.' : 'La impresora pequeña de recibos, por Bluetooth. Sin impresora, se usa la impresión normal del teléfono.'}</p><button class="btn w" data-a="impPick">${S.imp && S.imp.a ? 'Cambiar impresora' : '🖨️ Conectar impresora'}</button>${S.imp && S.imp.a ? `<div class="tabs">${[[32, 'Papel 58 mm'], [48, 'Papel 80 mm']].map(t => `<button class="${(S.imp.w || 32) === t[0] ? 'on' : ''}" data-a="impW" data-w="${t[0]}">${t[1]}</button>`).join('')}</div><div class="grid2"><button class="btn p" data-a="impTest">Imprimir prueba</button><button class="btn d" data-a="impOff">Quitar</button></div>` : ''}</div>`;
     case 'excel': return `<div class="card"><h2>Mis datos en Excel</h2><button class="btn w" data-a="go" data-v="excel">📥 Importar de Excel o CSV</button></div>`;
-    case 'copia': return `<div class="card"><h2>Copia de seguridad</h2><p class="sm"><b>${S.bkTs ? 'Última copia: ' + fdate(dkey(S.bkTs)) : 'Aún no has guardado ninguna copia'}</b></p><p class="sm mut">${S.bkPass ? 'Copia automática activada: cada día, al abrir la app, se actualiza sola en el mismo archivo. ' : 'Guarda la primera copia y desde ahí se actualiza sola cada día. '}Se guarda un archivo protegido con contraseña. En la pantalla que se abre, elige <b>Drive</b> para tenerla en tu cuenta de Google.</p><button class="btn w p" data-a="bk" data-k="export">Guardar copia (Drive)</button><button class="btn w" data-a="bk" data-k="import">Recuperar una copia</button></div>`;
+    case 'copia': return `<div class="card"><h2>Copia de seguridad</h2><p class="sm"><b>${S.bkTs ? 'Última copia: ' + fdate(dkey(S.bkTs)) : 'Aún no has guardado ninguna copia'}</b></p><p class="sm mut">${S.bkPass ? 'Copia automática activada: cada día, al abrir la app, se actualiza sola en el mismo archivo. ' : 'Guarda la primera copia y desde ahí se actualiza sola cada día. '}Se guarda un archivo protegido con contraseña. En la pantalla que se abre, elige <b>Drive</b> o <b>OneDrive</b> para tenerla en la nube.</p><button class="btn w p" data-a="bk" data-k="export">Guardar copia (Drive u OneDrive)</button><button class="btn w" data-a="bk" data-k="import">Recuperar una copia</button></div>`;
     case 'seguridad': return `<div class="card"><h2>PIN</h2><p class="sm mut">Pide un PIN cada vez que abres la app.</p><button class="btn w" data-a="pin">${pin ? 'Quitar PIN' : 'Poner PIN para abrir'}</button></div>`;
     case 'licencia': return `<div class="card"><h2>Licencia</h2><p>${esc(LIC.detail || '')}${LIC.until ? ' Hasta ' + fdate(LIC.until) + '.' : ''}</p>${LIC.tech ? '<p class="sm mut">Versión Técnico: acceso completo.</p>' : '<button class="btn w" data-a="go" data-v="licencia">Ver o cambiar licencia</button>'}</div>`;
     case 'guia': return `<div class="card"><h2>Guía de la app</h2><p class="sm mut">Un recorrido corto que te muestra, paso a paso, cómo usar Finance: vender, pedidos, cuentas y más.</p><button class="btn w p" data-a="tour">🧭 Repasar la guía de la app</button></div>`;
-    case 'updates': { const u = window.__fUpd; return `<div class="card"><h2>Actualizaciones</h2><p class="sm mut">Finance revisa por internet si hay una versión nueva. Tus datos <b>no se envían</b>: solo se descarga la app y se verifica su firma antes de instalar.</p><p class="sm"><b>Versión instalada: ${NB && NB.verName ? esc(NB.verName()) : '—'}</b></p>${u ? `<div class="card"><h2>⬆️ Nueva versión ${esc(u.versionName || '')}</h2><p class="sm">${esc(u.notas || '')}</p><button class="btn w p" data-a="doupd">Actualizar ahora</button><button class="btn w" data-a="updlater">Ahora no</button></div>` : '<button class="btn w p" data-a="chkupd">Buscar actualización</button>'}</div>`; }
+    case 'updates': { const u = window.__fUpd; return `<div class="card"><h2>Actualizaciones</h2><p class="sm mut">Finance revisa por internet si hay una versión nueva. Tus datos <b>no se envían</b>: solo se descarga la app y se verifica su firma antes de instalar.</p><p class="sm"><b>Versión instalada: ${NB && NB.verName ? esc(NB.verName()) : '—'}</b></p><div class="card" style="background:rgba(255,255,255,.04)"><h2 style="font-size:1rem">¿Me toca reinstalar?</h2><p class="sm mut">No. La app <b>se actualiza sola</b>: ella descarga la versión nueva por dentro. Tú no bajas nada ni borras la app. Solo aparece el aviso de Android «¿Actualizar?» y tocas <b>Instalar</b> una vez. Se pone encima de la que ya tienes y <b>tus datos quedan intactos</b>. La primera vez Android pide permiso de «instalar apps»: lo activas una sola vez y listo.</p></div>${u ? `<div class="card"><h2>⬆️ Nueva versión ${esc(u.versionName || '')}</h2><p class="sm">${esc(u.notas || '')}</p><button class="btn w p" data-a="doupd">Actualizar ahora</button><button class="btn w" data-a="updlater">Ahora no</button></div>` : '<button class="btn w p" data-a="chkupd">Buscar actualización</button>'}</div>`; }
     case 'tecnico': return `<div class="card"><h2>Demostración (Técnico)</h2><p class="sm mut">Para mostrar la app con un negocio de ejemplo ya lleno.</p><button class="btn w" data-a="demoAsk">Cargar datos de demostración</button></div><div class="card"><h2>Gerencia</h2><p class="sm mut">Generar licencias de Finance Mobile y ver las entregadas.</p><button class="btn w p" data-a="go" data-v="ger">🧰 Abrir Gerencia</button></div><div class="card"><h2>Descargas del APK</h2><p class="sm mut">Cuántas veces se ha descargado el APK desde GitHub, por versión.</p><button class="btn w" data-a="updstats">📊 Ver descargas</button></div>`;
   }
   return '';
@@ -1301,11 +1303,13 @@ const P_COL = { v: ['#2e9e5b', 'Al día'], a: ['#e3b505', 'Hoy o mañana'], n: [
 const pCol = c => c.ok ? '' : c.atraso > 7 ? 'r' : c.atraso > 0 ? 'n' : c.debe > 0 || (c.prox && ddiff(c.prox, dkey()) <= 1) ? 'a' : 'v';
 const pLey = () => `<p class="sm" style="display:flex;flex-wrap:wrap;gap:.3rem .9rem;margin:.2rem 0 .6rem">${Object.values(P_COL).map(k => `<span><span style="display:inline-block;width:.8rem;height:.8rem;border-radius:50%;background:${k[0]};vertical-align:-.05rem"></span> ${k[1]}</span>`).join('')}</p>`;
 const pRow = (x, btn, ord) => { const v = pVisHoy(x.l), pr = pProm(x.l), k = pCol(x.c), col = k ? P_COL[k][0] : ''; return `<div class="li"${col ? ` style="border-left:.4rem solid ${col};padding-left:.6rem;border-radius:.3rem"` : ''}>${ord ? `<div style="display:flex;flex-direction:column;gap:.2rem"><button class="btn" style="padding:.1rem .6rem" data-a="pOrd" data-id="${x.l.id}" data-m="-1">▲</button><button class="btn" style="padding:.1rem .6rem" data-a="pOrd" data-id="${x.l.id}" data-m="1">▼</button></div>` : ''}<div class="g" data-a="prestSel" data-id="${x.l.id}"><b${col ? ` style="color:${col}"` : ''}>${esc(x.l.cli)}</b>${xPinLine(x.l.x)}<span class="sm mut">${pEst(x)} · falta ${money(x.c.pend)}${pr ? ' · 🤝 prometió el ' + fdate(pr.f) : v ? ' · hoy: ' + P_VIS[v.r].toLowerCase() : ''}</span></div>${btn ? `<button class="btn p" data-a="prestPay" data-id="${x.l.id}">Cobrar</button><button class="btn" data-a="pVis" data-id="${x.l.id}" aria-label="No pagó, no estaba o prometió" title="No pagó, no estaba o prometió">✋</button>` : ''}</div>`; };
+let pFResp = '';
 function vPrest() {
   const all = pAll(), act = all.filter(x => !x.c.ok), g = pCobrar().filter(x => !pProm(x.l)), mora = pCobrar().filter(x => x.c.atraso > 0).length, hoy = pCajaCalc(pRango('dia')[0]), caja = pCajaCalc();
   const dsem = k => { const dt = new Date(k + 'T12:00'); return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][dt.getDay()] + ' ' + dt.getDate(); }, sem = [];
   for (let i = 1; i <= 7; i++) { const k = dkey(Date.now() + i * 864e5), dd = all.filter(x => !x.c.ok && x.c.debe <= 0 && x.c.prox === k); if (dd.length) sem.push({ k, n: dd.length, tot: dd.reduce((s, x) => s + x.c.cuota, 0) }); }
-  return head('Préstamos', 'Resumen de hoy, ' + fdate(dkey())) + `<main><div class="card hero"><h2>Capital colocado</h2><div class="big">${money(act.reduce((s, x) => s + x.c.capPend, 0))}</div><p class="sm" style="margin:.3rem 0 0">${pPl(act.length, 'préstamo activo', 'préstamos activos')} · en caja ${money(caja.saldo)}</p></div>
+  const colo = act.reduce((s, x) => s + x.c.capPend, 0), mio = act.reduce((s, x) => s + x.c.capPend * pMiCap(x.l), 0), haySoc = colo - mio > 1;
+  return head('Préstamos', 'Resumen de hoy, ' + fdate(dkey())) + `<main><div class="card hero"><h2>Capital colocado</h2><div class="big">${money(colo)}</div><p class="sm" style="margin:.3rem 0 0">${pPl(act.length, 'préstamo activo', 'préstamos activos')} · en caja ${money(caja.saldo)}</p>${haySoc ? `<p class="sm" style="margin:.2rem 0 0">De eso, tuyo: <b>${money(Math.round(mio))}</b> · de socios: ${money(Math.round(colo - mio))}</p>` : ''}</div>
   <div class="grid2"><div class="card stat" data-a="pgo" data-v="cobrar"><span class="mut sm">Por cobrar hoy</span><b>${money(g.reduce((s, x) => s + x.c.debe, 0))}</b><span class="sm mut">${pPl(g.length, 'cliente')}</span></div><div class="card stat" data-a="go" data-v="pinf"><span class="mut sm">Recaudado hoy</span><b>${money(hoy.cap + hoy.int)}</b><span class="sm mut">${pPl(hoy.nPag, 'pago')}</span></div></div>
   ${mora ? `<div class="warn" data-a="go" data-v="pmora">⏰ ${pPl(mora, 'cliente atrasado', 'clientes atrasados')}. Toca para verlos.</div>` : ''}
   ${sem.length ? `<div class="card"><h2>Esta semana</h2>${sem.map(d => `<div class="row sm"><div class="g">${dsem(d.k)} · ${pPl(d.n, 'cobro')}</div><b>${money(d.tot)}</b></div>`).join('')}<p class="sm mut" style="margin:.3rem 0 0">Lo que entra si todos pagan a tiempo.</p></div>` : ''}
@@ -1324,13 +1328,15 @@ function vCobrar(o) {
 }
 function vPList(o) { const pag = o.id === 'pag', g = pAll().filter(x => x.c.ok === pag);
   return head('Préstamos', pPl(g.length, pag ? 'pagado' : 'activo'), true) + `<main>${pTabs('plist', o.id, [['', 'Activos'], ['pag', 'Pagados']])}<div class="grid2"><button class="btn p" data-a="prestNew">＋ Nuevo préstamo</button><button class="btn" data-a="prestNew" data-m="sim">🧮 Simulador</button></div>${g.length ? `${pag ? '' : pLey()}<input class="q" placeholder="Buscar cliente…"><div class="card">${g.map(x => `<div data-n="${esc(norm(x.l.cli))}">${pRow(x)}</div>`).join('')}</div>` : `<div class="card"><p class="mut">${pag ? 'Todavía no hay préstamos pagados.' : 'No hay préstamos activos.'}</p></div>`}</main>`; }
-function vPClis(o) { const f = o.id, g = pClis().filter(c => f === 'malos' ? c.nota[0] === '🔴' : f === 'buenos' ? c.nota[0] === '🟢' : true);
-  return head('Clientes', pPl(g.length, 'cliente'), true) + `<main>${pTabs('pclis', f, [['', 'Todos'], ['malos', '🔴 De cuidado'], ['buenos', '🟢 Buenos']])}<button class="btn w p" data-a="prestNew" data-m="cli">＋ Cliente nuevo</button>${g.length ? `<input class="q" placeholder="Buscar cliente…"><div class="card">${g.map(c => `<div class="li" data-n="${esc(c.k)}" data-a="pCliSel" data-id="${esc(c.k)}"><span style="font-size:1.3rem">${c.nota[0]}</span><div class="g"><b>${esc(c.n)}</b>${xPinLine(Object.assign({}, ...c.loans.map(z => z.l.x || {})))}<span class="sm mut">${c.nota[1]} · ${c.act ? pPl(c.act, 'préstamo activo', 'préstamos activos') + ' · debe ' + money(c.pend) : 'sin deuda'}${c.pag ? ' · ' + c.pag + ' pagado(s)' : ''}</span></div><span>›</span></div>`).join('')}</div>` : '<div class="card"><p class="mut">No hay clientes en esta lista.</p></div>'}</main>`; }
+function vPClis(o) { const f = o.id, cobs = [...new Set(S.prest.map(l => (l.resp || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+  let g = pClis().filter(c => f === 'malos' ? c.nota[0] === '🔴' : f === 'buenos' ? c.nota[0] === '🟢' : true);
+  if (pFResp) g = g.filter(c => c.loans.some(z => norm(z.l.resp) === norm(pFResp)));
+  return head('Clientes', pPl(g.length, 'cliente'), true) + `<main>${pTabs('pclis', f, [['', 'Todos'], ['malos', '🔴 De cuidado'], ['buenos', '🟢 Buenos']])}${cobs.length ? `<label for="pfr">Ver por cobrador</label><select id="pfr" data-ch="pFResp"><option value="">Todos los cobradores</option>${cobs.map(cb => `<option value="${esc(cb)}"${norm(pFResp) === norm(cb) ? ' selected' : ''}>🧍 ${esc(cb)}</option>`).join('')}</select>` : ''}<button class="btn w p" data-a="prestNew" data-m="cli">＋ Cliente nuevo</button>${g.length ? `<input class="q" placeholder="Buscar cliente…"><div class="card">${g.map(c => `<div class="li" data-n="${esc(c.k)}" data-a="pCliSel" data-id="${esc(c.k)}"><span style="font-size:1.3rem">${c.nota[0]}</span><div class="g"><b>${esc(c.n)}</b>${xPinLine(Object.assign({}, ...c.loans.map(z => z.l.x || {})))}<span class="sm mut">${c.nota[1]} · ${c.act ? pPl(c.act, 'préstamo activo', 'préstamos activos') + ' · debe ' + money(c.pend) : 'sin deuda'}${c.pag ? ' · ' + c.pag + ' pagado(s)' : ''}</span></div><span>›</span></div>`).join('')}</div>` : '<div class="card"><p class="mut">No hay clientes en esta lista.</p></div>'}</main>`; }
 function vPCli(o) { const c = pClis().find(x => x.k === o.id); if (!c) return vPClis({});
   const r = (a, b) => b ? `<div class="row" style="margin:.25rem 0"><span class="mut">${a}</span><b>${esc(b)}</b></div>` : '', tot = c.loans.reduce((s, x) => s + x.l.m, 0), int = c.loans.reduce((s, x) => s + x.c.int, 0);
   return head(c.n, c.nota[0] + ' ' + c.nota[1], true) + `<main><div class="card hero"><h2>Debe hoy en total</h2><div class="big">${money(c.pend)}</div><p class="sm" style="margin:.3rem 0 0">Le he prestado ${money(tot)} en ${pPl(c.loans.length, 'préstamo')} · me ha pagado ${money(int)} de intereses</p></div>
   <button class="btn w p" data-a="prestNew" data-id="${esc(c.k)}">＋ Prestarle de nuevo</button>
-  <div class="card"><h2>Datos</h2>${r('Teléfono', c.tel)}${r('Negocio', c.neg)}${r('Cédula', c.doc)}${r('Dirección', c.x.dir)}${r('Fiador o referencia', c.x.ref)}${r('Nota', c.x.nota)}${c.x.dir ? `<button class="btn w" data-a="mapDir" data-q="${esc(c.x.dir)}">📍 Abrir en el mapa</button>` : ''}<button class="btn w" data-a="pCliEdit" data-id="${esc(c.k)}">✏️ Editar datos</button><button class="btn w ${c.x.malo ? '' : 'd'}" data-a="pCliMalo" data-id="${esc(c.k)}">${c.x.malo ? 'Quitar de «clientes de cuidado»' : '🔴 Marcar como cliente de cuidado'}</button></div>
+  <div class="card"><h2>Datos</h2>${r('Teléfono', c.tel)}${r('Quién cobra', [...new Set(c.loans.map(z => (z.l.resp || '').trim()).filter(Boolean))].join(', '))}${r('Negocio', c.neg)}${r('Cédula', c.doc)}${r('Dirección', c.x.dir)}${r('Fiador o referencia', c.x.ref)}${r('Nota', c.x.nota)}${c.x.dir ? `<button class="btn w" data-a="mapDir" data-q="${esc(c.x.dir)}">📍 Abrir en el mapa</button>` : ''}<button class="btn w" data-a="pCliEdit" data-id="${esc(c.k)}">✏️ Editar datos</button><button class="btn w ${c.x.malo ? '' : 'd'}" data-a="pCliMalo" data-id="${esc(c.k)}">${c.x.malo ? 'Quitar de «clientes de cuidado»' : '🔴 Marcar como cliente de cuidado'}</button></div>
   <button class="btn w" data-a="pdf" data-k="cli" data-id="${esc(c.k)}">📄 Estado de cuenta en PDF</button>
   <div class="card"><h2>Historial</h2>${c.loans.slice().reverse().map(x => `<div class="li" data-a="prestSel" data-id="${x.l.id}"><div class="g"><b>${money(x.l.m)} · ${fdate(dkey(x.l.ts))}</b><span class="sm mut">${pEst(x)}${x.c.ok ? '' : ' · falta ' + money(x.c.pend)}</span></div><span>›</span></div>`).join('')}</div></main>`; }
 function vPrestamo(o) {
@@ -1338,7 +1344,7 @@ function vPrestamo(o) {
   const c = pCalc(l), r = (a, b) => `<div class="row" style="margin:.25rem 0"><span class="mut">${a}</span><b>${b}</b></div>`, x = (S.pcli || {})[norm(l.cli)] || {}, pc = c.total ? Math.min(100, Math.round((c.cap + c.int) / c.total * 100)) : 0;
   return head(l.cli, l.neg || 'Préstamo del ' + fdate(dkey(l.ts)), true) + `<main><div class="card hero"><h2>${c.ok ? 'Pagado ✓' : 'Le falta'}</h2><div class="big">${money(c.pend)}</div>${c.debe > 0 ? `<p class="sm" style="margin:.3rem 0 0">Hoy debe pagar <b>${money(c.debe)}</b>${c.atraso > 0 ? ` · ${pPl(c.atraso, 'día')} de atraso` : ''}</p>` : c.prox ? `<p class="sm" style="margin:.3rem 0 0">Próximo pago: ${fdate(c.prox)} · ${money(c.cuota)}</p>` : ''}<p class="sm" style="margin:.3rem 0 0">Lleva pagado el ${pc}%</p></div>
   ${c.ok ? `<button class="btn w p" data-a="prestPaz" data-id="${l.id}">🧾 Paz y salvo</button>` : `<button class="btn w p" data-a="prestPay" data-id="${l.id}">💵 Registrar pago</button><div class="grid2"><button class="btn" data-a="pVis" data-id="${l.id}">✋ No pagó</button><button class="btn" data-a="pRenAsk" data-id="${l.id}">🔄 Renovar</button></div>`}${l.tel && !c.ok ? `<button class="btn w" data-a="prestWa" data-id="${l.id}">📲 Recordar por WhatsApp</button>` : ''}<button class="btn w" data-a="prestEstado" data-id="${l.id}">📤 Enviar estado de cuenta</button>
-  <div class="card"><h2>El préstamo</h2>${r('Prestado', money(l.m))}${r('Interés', l.pct + '% ' + (l.modo === 'saldo' || l.modo === 'abono' ? 'cada ' + CADA_D[l.cada] + ' sobre lo que falta' : 'sobre lo prestado'))}${r('Plazo', pPl(l.n, 'cuota') + ' · ' + P_VEZ[l.cada] + (l.sd ? ' · sin domingos' : ''))}${socs().length ? r('La plata es de', esc(socN(l.soc))) : ''}${r('Fecha', fdate(dkey(l.ts)))}${r('Termina', fdate(c.fin))}${l.tel ? r('Teléfono', esc(l.tel)) : ''}${l.doc ? r('Cédula', esc(l.doc)) : ''}${x.dir ? r('Dirección', esc(x.dir)) : ''}${l.nota ? r('Nota', esc(l.nota)) : ''}${x.dir ? `<button class="btn w" data-a="mapDir" data-q="${esc(x.dir)}">📍 Abrir en el mapa</button>` : ''}<button class="btn w" data-a="pCliSel" data-id="${esc(norm(l.cli))}">👤 Ver ficha del cliente</button></div>
+  <div class="card"><h2>El préstamo</h2>${r('Prestado', money(l.m))}${r('Interés', l.pct + '% ' + (l.modo === 'saldo' || l.modo === 'abono' ? 'cada ' + CADA_D[l.cada] + ' sobre lo que falta' : 'sobre lo prestado'))}${r('Plazo', pPl(l.n, 'cuota') + ' · ' + P_VEZ[l.cada] + (l.sd ? ' · sin domingos' : ''))}${(() => { const ap = apoOf(l), multi = ap.length > 1 || (ap[0] && ap[0].n); let out = ''; if (multi) out += r('Dueños del dinero', ap.map(a => (a.n ? esc(a.n) : 'Tú') + ' ' + money(a.m)).join(' · ')); else if (l.soc && socs().length) out += r('La plata es de', esc(socN(l.soc))); if (l.resp) out += r('Quién cobra', '🧍 ' + esc(l.resp)); return out; })()}${r('Fecha', fdate(dkey(l.ts)))}${r('Termina', fdate(c.fin))}${l.tel ? r('Teléfono', esc(l.tel)) : ''}${l.doc ? r('Cédula', esc(l.doc)) : ''}${x.dir ? r('Dirección', esc(x.dir)) : ''}${l.nota ? r('Nota', esc(l.nota)) : ''}${x.dir ? `<button class="btn w" data-a="mapDir" data-q="${esc(x.dir)}">📍 Abrir en el mapa</button>` : ''}<button class="btn w" data-a="pCliSel" data-id="${esc(norm(l.cli))}">👤 Ver ficha del cliente</button></div>
   ${l.modo === 'abono' && !c.ok ? pNextCard(l, c) : ''}<div class="card"><h2>Cómo va</h2>${r('Abonado a capital', money(c.cap))}${r('Abonado a intereses', money(c.int))}${r('Falta de capital', money(c.capPend))}${r(l.modo === 'saldo' || l.modo === 'abono' ? 'Intereses pendientes' : 'Falta de intereses', money(c.intPend))}</div>
   <div class="card"><h2>Pagos</h2>${(l.pagos || []).length ? l.pagos.slice().reverse().map(p => `<div class="li"><div class="g"><b>${money((p.cap || 0) + (p.int || 0))}${p.ren ? ' · renovación' : ''}</b><span class="sm mut">${fdate(dkey(p.ts))} · capital ${money(p.cap || 0)} · intereses ${money(p.int || 0)}</span></div><button class="btn" data-a="prestRecibo" data-id="${l.id}" data-p="${p.id}">🧾</button><button class="btn d" data-a="prestPagoDel" data-id="${l.id}" data-p="${p.id}">✕</button></div>`).join('') : '<p class="mut sm">Todavía no ha pagado nada.</p>'}</div>
   ${(l.vis || []).length ? `<div class="card"><h2>Visitas sin pago</h2>${l.vis.slice().reverse().slice(0, 15).map(v => `<div class="li"><div class="g"><b>${P_VIS[v.r]}${v.f ? ' el ' + fdate(v.f) : ''}</b><span class="sm mut">${fdate(dkey(v.ts))}${v.n ? ' · ' + esc(v.n) : ''}</span></div></div>`).join('')}</div>` : ''}
@@ -1439,10 +1445,10 @@ const XT = {
   ventas: { n: 'Ventas', f: ['fecha', 'total', 'nombre', 'medio'], req: ['fecha', 'total'] },
   gastos: { n: 'Gastos', f: ['fecha', 'nombre', 'total', 'cat'], req: ['nombre', 'total'] },
   fiados: { n: 'Me deben: clientes y préstamos que hice', f: ['nombre', 'debe', 'tel'], req: ['nombre'] },
-  prest: { n: 'Préstamos que hice (con interés y cuotas)', f: ['nombre', 'tel', 'prestado', 'interes', 'plazo', 'cada', 'fecha', 'abonado'], req: ['nombre', 'prestado'] },
+  prest: { n: 'Préstamos que hice (con interés y cuotas)', f: ['nombre', 'tel', 'prestado', 'interes', 'plazo', 'cada', 'fecha', 'abonado', 'propietario', 'obs'], req: ['nombre', 'prestado'] },
   deudas: { n: 'Lo que debo: préstamos y créditos', f: ['nombre', 'prestado', 'apagar', 'saldo', 'cuota', 'cada', 'fecha'], req: ['nombre'] }
 };
-const XF = { cod: 'Código de barras', nombre: 'Nombre o descripción', precio: 'Precio de venta', costo: 'Costo', cat: 'Grupo o categoría', cant: 'Cantidad que hay', unidad: 'Unidad', min: 'Mínimo', fecha: 'Fecha', total: 'Valor', medio: 'Forma de pago', debe: 'Cuánto debe', tel: 'Teléfono', prestado: 'Valor prestado', interes: 'Interés %', plazo: 'Número de cuotas', abonado: 'Lo que ya pagó', apagar: 'Total a pagar (con intereses)', saldo: 'Lo que falta por pagar', cuota: 'Valor de la cuota', cada: 'Cada cuánto pago' };
+const XF = { cod: 'Código de barras', nombre: 'Nombre o descripción', precio: 'Precio de venta', costo: 'Costo', cat: 'Grupo o categoría', cant: 'Cantidad que hay', unidad: 'Unidad', min: 'Mínimo', fecha: 'Fecha', total: 'Valor', medio: 'Forma de pago', debe: 'Cuánto debe', tel: 'Teléfono', prestado: 'Valor prestado', interes: 'Interés %', plazo: 'Número de cuotas', abonado: 'Lo que ya pagó', apagar: 'Total a pagar (con intereses)', saldo: 'Lo que falta por pagar', cuota: 'Valor de la cuota', cada: 'Cada cuánto pago', propietario: 'Dueño del dinero', obs: 'Observaciones / reparto' };
 const XS = {
   prestado: ['monto prestado', 'valor prestado', 'prestado', 'capital', 'prestamo', 'monto', 'valor'],
   interes: ['interes', 'tasa', 'porcentaje', '%'],
@@ -1464,7 +1470,9 @@ const XS = {
   total: ['total', 'valor total', 'valor', 'monto', 'importe', 'venta', 'ventas', 'precio', 'gasto'],
   medio: ['forma de pago', 'medio de pago', 'metodo de pago', 'pago', 'medio'],
   debe: ['debe', 'saldo', 'deuda', 'fiado', 'pendiente', 'cartera', 'valor', 'total'],
-  tel: ['telefono', 'celular', 'whatsapp', 'movil', 'tel', 'contacto']
+  tel: ['telefono', 'celular', 'whatsapp', 'movil', 'tel', 'contacto'],
+  propietario: ['propietario del dinero', 'propietario', 'dueno', 'dueno del dinero', 'fuente', 'de quien', 'inversionista'],
+  obs: ['observaciones', 'observacion', 'reparto', 'registros de pago', 'detalle', 'nota', 'notas']
 };
 const xnum = v => { if (typeof v === 'number') return v; let t = String(v == null ? '' : v).replace(/[^\d.,-]/g, ''); if (/,\d{1,2}$/.test(t)) t = t.replace(/\./g, '').replace(',', '.'); else t = t.replace(/[.,](?=\d{3}(\D|$))/g, '').replace(',', '.'); return parseFloat(t) || 0; };
 function xdate(v) {
@@ -1517,6 +1525,84 @@ async function unzip(buf) {
   getter.list = Object.keys(files);
   return getter;
 }
+/* ===== Descifrado de Excel con contraseña (Office Agile: AES-256/CBC + SHA-512). Todo en memoria:
+   nunca se guarda un archivo descifrado en el disco, así que si roban el teléfono no hay nada legible. ===== */
+const _K512 = [0x428a2f98,0xd728ae22,0x71374491,0x23ef65cd,0xb5c0fbcf,0xec4d3b2f,0xe9b5dba5,0x8189dbbc,0x3956c25b,0xf348b538,0x59f111f1,0xb605d019,0x923f82a4,0xaf194f9b,0xab1c5ed5,0xda6d8118,0xd807aa98,0xa3030242,0x12835b01,0x45706fbe,0x243185be,0x4ee4b28c,0x550c7dc3,0xd5ffb4e2,0x72be5d74,0xf27b896f,0x80deb1fe,0x3b1696b1,0x9bdc06a7,0x25c71235,0xc19bf174,0xcf692694,0xe49b69c1,0x9ef14ad2,0xefbe4786,0x384f25e3,0x0fc19dc6,0x8b8cd5b5,0x240ca1cc,0x77ac9c65,0x2de92c6f,0x592b0275,0x4a7484aa,0x6ea6e483,0x5cb0a9dc,0xbd41fbd4,0x76f988da,0x831153b5,0x983e5152,0xee66dfab,0xa831c66d,0x2db43210,0xb00327c8,0x98fb213f,0xbf597fc7,0xbeef0ee4,0xc6e00bf3,0x3da88fc2,0xd5a79147,0x930aa725,0x06ca6351,0xe003826f,0x14292967,0x0a0e6e70,0x27b70a85,0x46d22ffc,0x2e1b2138,0x5c26c926,0x4d2c6dfc,0x5ac42aed,0x53380d13,0x9d95b3df,0x650a7354,0x8baf63de,0x766a0abb,0x3c77b2a8,0x81c2c92e,0x47edaee6,0x92722c85,0x1482353b,0xa2bfe8a1,0x4cf10364,0xa81a664b,0xbc423001,0xc24b8b70,0xd0f89791,0xc76c51a3,0x0654be30,0xd192e819,0xd6ef5218,0xd6990624,0x5565a910,0xf40e3585,0x5771202a,0x106aa070,0x32bbd1b8,0x19a4c116,0xb8d2d0c8,0x1e376c08,0x5141ab53,0x2748774c,0xdf8eeb99,0x34b0bcb5,0xe19b48a8,0x391c0cb3,0xc5c95a63,0x4ed8aa4a,0xe3418acb,0x5b9cca4f,0x7763e373,0x682e6ff3,0xd6b2b8a3,0x748f82ee,0x5defb2fc,0x78a5636f,0x43172f60,0x84c87814,0xa1f0ab72,0x8cc70208,0x1a6439ec,0x90befffa,0x23631e28,0xa4506ceb,0xde82bde9,0xbef9a3f7,0xb2c67915,0xc67178f2,0xe372532b,0xca273ece,0xea26619c,0xd186b8c7,0x21c0c207,0xeada7dd6,0xcde0eb1e,0xf57d4f7f,0xee6ed178,0x06f067aa,0x72176fba,0x0a637dc5,0xa2c898a6,0x113f9804,0xbef90dae,0x1b710b35,0x131c471b,0x28db77f5,0x23047d84,0x32caab7b,0x40c72493,0x3c9ebe0a,0x15c9bebc,0x431d67c4,0x9c100d4c,0x4cc5d4be,0xcb3e42b6,0x597f299c,0xfc657e2a,0x5fcb6fab,0x3ad6faec,0x6c44198c,0x4a475817];
+function _sha512(msg) {
+  let h = new Int32Array([0x6a09e667,0xf3bcc908,0xbb67ae85,0x84caa73b,0x3c6ef372,0xfe94f82b,0xa54ff53a,0x5f1d36f1,0x510e527f,0xade682d1,0x9b05688c,0x2b3e6c1f,0x1f83d9ab,0xfb41bd6b,0x5be0cd19,0x137e2179]);
+  const l = msg.length, withOne = new Uint8Array((((l + 16) >> 7) + 1) << 7); withOne.set(msg); withOne[l] = 0x80;
+  const bits = l * 8, dv = new DataView(withOne.buffer); dv.setUint32(withOne.length - 4, bits >>> 0); dv.setUint32(withOne.length - 8, Math.floor(bits / 0x100000000));
+  const w = new Int32Array(160);
+  for (let off = 0; off < withOne.length; off += 128) {
+    for (let i = 0; i < 32; i++) w[i] = dv.getInt32(off + i * 4);
+    for (let i = 16; i < 80; i++) { const i2 = i * 2;
+      let xh = w[i2-30], xl = w[i2-29]; let s0h = ((xh>>>1)|(xl<<31)) ^ ((xh>>>8)|(xl<<24)) ^ (xh>>>7); let s0l = ((xl>>>1)|(xh<<31)) ^ ((xl>>>8)|(xh<<24)) ^ ((xl>>>7)|(xh<<25));
+      let yh = w[i2-4], yl = w[i2-3]; let s1h = ((yh>>>19)|(yl<<13)) ^ ((yl>>>29)|(yh<<3)) ^ (yh>>>6); let s1l = ((yl>>>19)|(yh<<13)) ^ ((yh>>>29)|(yl<<3)) ^ ((yl>>>6)|(yh<<26));
+      const a7h=w[i2-14],a7l=w[i2-13], a16h=w[i2-32],a16l=w[i2-31]; let ll=(s0l>>>0)+(s1l>>>0); let lh=(s0h>>>0)+(s1h>>>0); ll+=(a7l>>>0); lh+=(a7h>>>0); ll+=(a16l>>>0); lh+=(a16h>>>0); lh += Math.floor(ll/0x100000000); ll=ll>>>0; w[i2]=lh|0; w[i2+1]=ll|0; }
+    let ah=h[0],al=h[1],bh=h[2],bl=h[3],ch=h[4],cl=h[5],dh=h[6],dl=h[7],eh=h[8],el=h[9],fh=h[10],fl=h[11],gh=h[12],gl=h[13],hh=h[14],hl=h[15];
+    for (let i = 0; i < 80; i++) { const i2 = i*2;
+      let S1h = ((eh>>>14)|(el<<18)) ^ ((eh>>>18)|(el<<14)) ^ ((el>>>9)|(eh<<23)); let S1l = ((el>>>14)|(eh<<18)) ^ ((el>>>18)|(eh<<14)) ^ ((eh>>>9)|(el<<23));
+      let chh=(eh&fh)^(~eh&gh), chl=(el&fl)^(~el&gl); let t1l=(hl>>>0)+(S1l>>>0)+(chl>>>0)+(_K512[i2+1]>>>0)+(w[i2+1]>>>0); let t1h=(hh>>>0)+(S1h>>>0)+(chh>>>0)+(_K512[i2]>>>0)+(w[i2]>>>0); t1h += Math.floor(t1l/0x100000000); t1l=t1l>>>0;
+      let S0h = ((ah>>>28)|(al<<4)) ^ ((al>>>2)|(ah<<30)) ^ ((al>>>7)|(ah<<25)); let S0l = ((al>>>28)|(ah<<4)) ^ ((ah>>>2)|(al<<30)) ^ ((ah>>>7)|(al<<25));
+      let majh=(ah&bh)^(ah&ch)^(bh&ch), majl=(al&bl)^(al&cl)^(bl&cl); let t2l=(S0l>>>0)+(majl>>>0); let t2h=(S0h>>>0)+(majh>>>0); t2h += Math.floor(t2l/0x100000000); t2l=t2l>>>0;
+      hh=gh;hl=gl; gh=fh;gl=fl; fh=eh;fl=el; let el2=(dl>>>0)+(t1l>>>0); let eh2=(dh>>>0)+(t1h>>>0); eh2 += Math.floor(el2/0x100000000); eh=eh2|0; el=el2>>>0|0;
+      dh=ch;dl=cl; ch=bh;cl=bl; bh=ah;bl=al; let al2=(t1l>>>0)+(t2l>>>0); let ah2=(t1h>>>0)+(t2h>>>0); ah2 += Math.floor(al2/0x100000000); ah=ah2|0; al=al2>>>0|0; }
+    const add=(idx,hi,lo)=>{ let nl=(h[idx+1]>>>0)+(lo>>>0); let nh=(h[idx]>>>0)+(hi>>>0)+Math.floor(nl/0x100000000); h[idx]=nh|0; h[idx+1]=nl>>>0|0; };
+    add(0,ah,al);add(2,bh,bl);add(4,ch,cl);add(6,dh,dl);add(8,eh,el);add(10,fh,fl);add(12,gh,gl);add(14,hh,hl); }
+  const out = new Uint8Array(64), odv = new DataView(out.buffer); for (let i=0;i<16;i++) odv.setInt32(i*4, h[i]); return out;
+}
+const _SB=new Uint8Array(256), _ISB=new Uint8Array(256);
+(function(){ let p=1,q=1; do{ p=p^(p<<1)^(p&0x80?0x11b:0); p&=0xff; q^=q<<1;q^=q<<2;q^=q<<4;q&=0xff; if(q&0x80)q^=0x09; const x=q^(q<<1|q>>7)^(q<<2|q>>6)^(q<<3|q>>5)^(q<<4|q>>4)&0xff; _SB[p]=(x^0x63)&0xff; }while(p!==1); _SB[0]=0x63; for(let i=0;i<256;i++)_ISB[_SB[i]]=i; })();
+const _xt=a=>((a<<1)^((a>>7)*0x11b))&0xff;
+const _mul=(a,b)=>{let r=0;for(;b;b>>=1){if(b&1)r^=a;a=_xt(a);}return r&0xff;};
+function _keyExpand(key){ const Nk=8,Nr=14,w=new Uint32Array(4*(Nr+1)); for(let i=0;i<Nk;i++) w[i]=(key[4*i]<<24)|(key[4*i+1]<<16)|(key[4*i+2]<<8)|key[4*i+3]; let rcon=1;
+  for(let i=Nk;i<w.length;i++){ let t=w[i-1]; if(i%Nk===0){ t=((t<<8)|(t>>>24))>>>0; t=(_SB[t>>>24]<<24)|(_SB[(t>>>16)&255]<<16)|(_SB[(t>>>8)&255]<<8)|_SB[t&255]; t^=(rcon<<24)>>>0; rcon=_xt(rcon); } else if(i%Nk===4){ t=(_SB[t>>>24]<<24)|(_SB[(t>>>16)&255]<<16)|(_SB[(t>>>8)&255]<<8)|_SB[t&255]; } w[i]=(w[i-Nk]^t)>>>0; } return w; }
+function _decBlock(inp,off,w,out,oo){ const Nr=14; let s=new Uint8Array(16); for(let i=0;i<16;i++) s[i]=inp[off+i];
+  for(let c=0;c<4;c++){ const k=w[Nr*4+c]; s[c*4]^=k>>>24; s[c*4+1]^=(k>>>16)&255; s[c*4+2]^=(k>>>8)&255; s[c*4+3]^=k&255; }
+  for(let r=Nr-1;r>=1;r--){ const n=new Uint8Array(16);
+    for(let c=0;c<4;c++)for(let row=0;row<4;row++){ n[c*4+row]=_ISB[s[((c-row+4)%4)*4+row]]; }
+    for(let c=0;c<4;c++){ const k=w[r*4+c]; n[c*4]^=k>>>24;n[c*4+1]^=(k>>>16)&255;n[c*4+2]^=(k>>>8)&255;n[c*4+3]^=k&255; }
+    for(let c=0;c<4;c++){ const a0=n[c*4],a1=n[c*4+1],a2=n[c*4+2],a3=n[c*4+3]; s[c*4]=_mul(a0,14)^_mul(a1,11)^_mul(a2,13)^_mul(a3,9); s[c*4+1]=_mul(a0,9)^_mul(a1,14)^_mul(a2,11)^_mul(a3,13); s[c*4+2]=_mul(a0,13)^_mul(a1,9)^_mul(a2,14)^_mul(a3,11); s[c*4+3]=_mul(a0,11)^_mul(a1,13)^_mul(a2,9)^_mul(a3,14); } }
+  const n=new Uint8Array(16); for(let c=0;c<4;c++)for(let row=0;row<4;row++){ n[c*4+row]=_ISB[s[((c-row+4)%4)*4+row]]; } for(let c=0;c<4;c++){ const k=w[c]; n[c*4]^=k>>>24;n[c*4+1]^=(k>>>16)&255;n[c*4+2]^=(k>>>8)&255;n[c*4+3]^=k&255; } for(let i=0;i<16;i++) out[oo+i]=n[i]; }
+function _aesCbcDec(key,iv,data){ const w=_keyExpand(key), out=new Uint8Array(data.length), prev=new Uint8Array(iv); for(let i=0;i<data.length;i+=16){ _decBlock(data,i,w,out,i); for(let j=0;j<16;j++){ out[i+j]^=prev[j]; prev[j]=data[i+j]; } } return out; }
+function _cfbEntries(ab){ const u8=new Uint8Array(ab), dv=new DataView(ab);
+  if(!(u8[0]===0xD0&&u8[1]===0xCF&&u8[2]===0x11&&u8[3]===0xE0)) return null;
+  const secSize=1<<dv.getUint16(30,true), miniSize=1<<dv.getUint16(32,true); const firstDir=dv.getUint32(48,true), miniCutoff=dv.getUint32(56,true); const firstMiniFat=dv.getUint32(60,true), firstDifat=dv.getUint32(68,true), numDifat=dv.getUint32(72,true);
+  const secOff=s=>(s+1)*secSize; const difat=[]; for(let i=0;i<109;i++){const v=dv.getUint32(76+i*4,true);if(v!==0xFFFFFFFF)difat.push(v);}
+  let dsx=firstDifat; for(let k=0;k<numDifat&&dsx<0xFFFFFFFE;k++){const b=secOff(dsx),nn=secSize/4-1;for(let i=0;i<nn;i++){const v=dv.getUint32(b+i*4,true);if(v!==0xFFFFFFFF)difat.push(v);}dsx=dv.getUint32(b+nn*4,true);}
+  const fat=new Uint32Array(difat.length*secSize/4); difat.forEach((sec,idx)=>{const b=secOff(sec);for(let i=0;i<secSize/4;i++)fat[idx*secSize/4+i]=dv.getUint32(b+i*4,true);});
+  const chain=s=>{const o=[];while(s<0xFFFFFFFE&&s<fat.length){o.push(s);s=fat[s];}return o;};
+  const readFat=(start,size)=>{const secs=chain(start);const o=new Uint8Array(secs.length*secSize);secs.forEach((s,i)=>o.set(u8.subarray(secOff(s),secOff(s)+secSize),i*secSize));return o.subarray(0,size);};
+  const miniFat=new Uint32Array(chain(firstMiniFat).length*secSize/4); chain(firstMiniFat).forEach((sec,idx)=>{const b=secOff(sec);for(let i=0;i<secSize/4;i++)miniFat[idx*secSize/4+i]=dv.getUint32(b+i*4,true);});
+  const dirSecs=chain(firstDir), dir=new Uint8Array(dirSecs.length*secSize); dirSecs.forEach((s,i)=>dir.set(u8.subarray(secOff(s),secOff(s)+secSize),i*secSize)); const ddv=new DataView(dir.buffer,dir.byteOffset,dir.byteLength);
+  const entries=[]; for(let i=0;i*128<dir.length;i++){const o=i*128,nl=ddv.getUint16(o+64,true);if(nl<=0)continue;let name='';for(let j=0;j<nl/2-1;j++)name+=String.fromCharCode(ddv.getUint16(o+j*2,true));entries.push({name,type:dir[o+66],start:ddv.getUint32(o+116,true),size:Number(ddv.getBigUint64(o+120,true))});}
+  const root=entries.find(e=>e.type===5), miniStream=root?readFat(root.start,root.size):new Uint8Array(0);
+  const readMini=(start,size)=>{const o=new Uint8Array(Math.ceil(size/miniSize)*miniSize);let s=start,i=0;while(s<0xFFFFFFFE){o.set(miniStream.subarray(s*miniSize,s*miniSize+miniSize),i*miniSize);s=miniFat[s];i++;}return o.subarray(0,size);};
+  const read=e=> e.size<miniCutoff ? readMini(e.start,e.size) : readFat(e.start,e.size);
+  return { entries, read };
+}
+const _isEncXlsx = ab => { const c=_cfbEntries(ab); return !!(c && c.entries.find(e=>e.name==='EncryptionInfo') && c.entries.find(e=>e.name==='EncryptedPackage')); };
+function _decryptAgile(ab, password){ const c=_cfbEntries(ab); if(!c) throw new Error('NO_CFB');
+  const eiE=c.entries.find(e=>e.name==='EncryptionInfo'); if(!eiE) throw new Error('NO_ENCINFO'); const ei=c.read(eiE);
+  if(new DataView(ei.buffer,ei.byteOffset,4).getUint16(0,true)!==4) throw new Error('FMT_VIEJO');
+  const xml=new TextDecoder().decode(ei.subarray(8));
+  if(!/hashAlgorithm="SHA512"/.test(xml)||!/cipherAlgorithm="AES"/.test(xml)) throw new Error('ALGO');
+  const b64=s=>{const bin=atob(s);const a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a;};
+  const at=(tag,a)=>{const m=xml.match(new RegExp('<'+tag+'[^>]*\\b'+a+'="([^"]*)"'));return m?m[1]:null;};
+  const kdSalt=b64(at('keyData','saltValue')), spin=+at('p:encryptedKey','spinCount'), keSalt=b64(at('p:encryptedKey','saltValue'));
+  const encVerIn=b64(at('p:encryptedKey','encryptedVerifierHashInput')), encVerVal=b64(at('p:encryptedKey','encryptedVerifierHashValue')), encKeyVal=b64(at('p:encryptedKey','encryptedKeyValue'));
+  const pw=new Uint8Array(password.length*2); for(let i=0;i<password.length;i++){const ch=password.charCodeAt(i);pw[i*2]=ch&255;pw[i*2+1]=ch>>8;}
+  const cat=(a,b)=>{const o=new Uint8Array(a.length+b.length);o.set(a);o.set(b,a.length);return o;};
+  let h=_sha512(cat(keSalt,pw)); const it=new Uint8Array(4); for(let i=0;i<spin;i++){new DataView(it.buffer).setUint32(0,i,true);h=_sha512(cat(it,h));}
+  const derive=blk=>_sha512(cat(h,new Uint8Array(blk))).subarray(0,32);
+  const BK_IN=[0xfe,0xa7,0xd2,0x76,0x3b,0x4b,0x9e,0x79], BK_VAL=[0xd7,0xaa,0x0f,0x6d,0x30,0x61,0x34,0x4e], BK_KEY=[0x14,0x6e,0x0b,0xe7,0xab,0xac,0xd0,0xd6];
+  const verIn=_aesCbcDec(derive(BK_IN),keSalt,encVerIn), verVal=_aesCbcDec(derive(BK_VAL),keSalt,encVerVal), hvi=_sha512(verIn);
+  let ok=true; for(let i=0;i<verVal.length;i++) if(hvi[i]!==verVal[i]){ok=false;break;} if(!ok) throw new Error('PASSWORD');
+  const secretKey=_aesCbcDec(derive(BK_KEY),keSalt,encKeyVal).subarray(0,32);
+  const pkg=c.read(c.entries.find(e=>e.name==='EncryptedPackage')); const total=Number(new DataView(pkg.buffer,pkg.byteOffset,8).getBigUint64(0,true)); const enc=pkg.subarray(8);
+  const out=new Uint8Array(enc.length), SEG=4096; for(let i=0,seg=0;i<enc.length;i+=SEG,seg++){ new DataView(it.buffer).setUint32(0,seg,true); const iv=_sha512(cat(kdSalt,it)).subarray(0,16); out.set(_aesCbcDec(secretKey,iv,enc.subarray(i,Math.min(i+SEG,enc.length))),i); }
+  const z=out.subarray(0,total); return z.buffer.slice(z.byteOffset, z.byteOffset+z.length);
+}
 const xdoc = t => new DOMParser().parseFromString(t, 'application/xml');
 /* El id de relación puede venir con otro prefijo de espacio de nombres (no siempre "r:id"). */
 const relId = sh => { let id = sh.getAttribute('r:id'); if (!id) for (const a of sh.attributes) if (a.localName === 'id' || /(^|:)id$/.test(a.nodeName)) { id = a.value; break; } return id; };
@@ -1565,6 +1651,23 @@ function readCsv(buf, name) {
   row.push(cur.trim()); if (row.some(v => v !== '')) rows.push(row);
   return [{ n: name.replace(/\.[^.]+$/, ''), rows: rows.slice(0, 5000) }];
 }
+/* Dueños del dinero y cobrador. «Mío» = sin dueño externo o un nombre que la persona marcó como suyo (S.pYo).
+   El reparto suele venir en Observaciones como «260.000 de Fulano». El responsable va entre paréntesis en el nombre. */
+const pYo = () => (S.pYo || []).map(norm).filter(Boolean);
+const esMio = n => { const x = norm(n); return !x || pYo().some(y => x.includes(y) || y.includes(x)); };
+function pSplitCli(raw) { const m = String(raw || '').match(/^(.*?)\s*\(([^)]*)\)\s*$/); if (m && m[1].trim()) return { cli: m[1].trim(), resp: m[2].trim() }; return { cli: String(raw || '').trim(), resp: '' }; }
+const pApoMerge = ap => { const o = {}; ap.forEach(a => o[a.n] = (o[a.n] || 0) + a.m); return Object.keys(o).map(n => ({ n, m: o[n] })); };
+function pParseApo(cap, prop, obs) {
+  const ap = []; let sum = 0; const re = /([\d][\d.,]*)\s*de\s+([^-,;|\n]+)/gi, o = String(obs || ''); let m;
+  while ((m = re.exec(o))) { const mo = xnum(m[1]), nom = m[2].trim().replace(/\s+/g, ' '); if (mo > 0 && nom && nom.length < 40) { ap.push({ n: esMio(nom) ? '' : nom, m: Math.round(mo) }); sum += mo; } }
+  if (ap.length) { if (cap - sum > 500) ap.push({ n: '', m: Math.round(cap - sum) }); return pApoMerge(ap); }
+  const names = String(prop || '').split(/\s*[-,/&]\s*|\s+y\s+/).map(s => s.trim()).filter(Boolean);
+  if (names.length <= 1) return [{ n: (!prop || esMio(prop)) ? '' : String(prop).trim(), m: Math.round(cap) }];
+  const each = Math.round(cap / names.length); return pApoMerge(names.map(nm => ({ n: esMio(nm) ? '' : nm, m: each })));
+}
+/* Aportes de un préstamo (compatibles con los viejos que solo tenían un socio). */
+const apoOf = l => (l.apo && l.apo.length) ? l.apo : [{ n: l.soc ? socN(l.soc) : '', m: l.m }];
+const pMiCap = l => { const t = l.m || 1, mio = apoOf(l).filter(a => esMio(a.n)).reduce((s, a) => s + a.m, 0); return mio / t; }; // fracción mía del capital
 const xhas = (heads, f) => XS[f].some(s => heads.some(h => h === s || h.includes(s)));
 function xGuessTipo(name, heads) {
   const n = norm(name);
@@ -1589,11 +1692,12 @@ function xGuessMap(heads, tipo) {
 function xPrep(sheets, name) {
   const all = Object.values(XS).flat();
   xl = { name, sheets: sheets.filter(s => s.rows.length > 1).map(s => {
-    let hdr = 0, best = 0; s.rows.slice(0, 8).forEach((r, i) => { const k = r.filter(c => typeof c === 'string' && all.includes(norm(c))).length; if (k > best) { best = k; hdr = i; } });
+    let hdr = 0, best = 0; s.rows.slice(0, 25).forEach((r, i) => { const k = r.filter(c => typeof c === 'string' && all.includes(norm(c))).length; if (k > best) { best = k; hdr = i; } });
     const heads = s.rows[hdr].map(c => norm(c)), tipo = revTipo(xGuessTipo(s.n, heads), heads);
     return { n: s.n, raw: s.rows[hdr].map(c => String(c)), heads, data: s.rows.slice(hdr + 1), tipo, map: xGuessMap(heads, tipo), extra: [] };
   }) };
   if (!xl.sheets.length) { xl = null; return toast('El archivo no tiene datos que pueda leer'); }
+  if (xl.sheets.some(s => s.tipo === 'prest')) { const yo = new Set((S.pYo || []).slice()); xl.sheets.forEach(s => { if (s.tipo === 'prest' && !/familiar/i.test(s.n) && s.map.propietario >= 0) s.data.forEach(r => { const v = String(xcell(r, s.map.propietario)).trim(); if (v && v.length < 40) yo.add(v); }); }); xl.yo = [...yo].slice(0, 6).join(', '); }
   V.stack = V.stack.filter(x => x.v !== 'excel'); go('excel');
 }
 async function xLoad(name, buf) {
@@ -1603,21 +1707,25 @@ async function xLoad(name, buf) {
   try {
     const u8 = new Uint8Array(buf);
     const esZip = u8[0] === 0x50 && u8[1] === 0x4b;   // "PK": todo .xlsx (y .xlsm) es un ZIP
-    const esXlsViejo = u8[0] === 0xd0 && u8[1] === 0xcf; // .xls viejo (binario)
+    const esCfb = u8[0] === 0xd0 && u8[1] === 0xcf; // caja OLE2: .xls viejo O .xlsx con contraseña
+    if (esCfb && _isEncXlsx(buf)) { _encPend = { buf, name }; return xlPwAsk(); } // Excel con contraseña (va primero: el nombre puede ser .xlsx)
     if (esZip || /\.(xlsx|xlsm|xltx)$/.test(nm)) {
       if (typeof DecompressionStream === 'undefined') return toast('Este teléfono no puede abrir .xlsx. Guarda el archivo como CSV e inténtalo de nuevo.');
       return xPrep(await readXlsx(buf), name);
     }
-    if (esXlsViejo || /\.xls$/.test(nm)) return toast('Ese es el formato viejo de Excel (.xls). Ábrelo y usa «Guardar como» .xlsx o CSV.');
+    if (esCfb || /\.xls$/.test(nm)) return toast('Ese es el formato viejo de Excel (.xls). Ábrelo y usa «Guardar como» .xlsx o CSV.');
     return xPrep(readCsv(buf, name), name); // .csv, .txt o cualquier texto con columnas
   } catch (e) { toast('No pude leer el archivo. Debe ser .xlsx o CSV.'); }
 }
+let _encPend = null;
+const xlPwAsk = (err) => sheet('<h3>🔒 Este Excel tiene contraseña</h3><p class="sm mut">Escribe la contraseña del archivo. Se abre <b>solo dentro del teléfono</b>: no se guarda ningún archivo descifrado, así que si pierdes el teléfono nadie puede leerlo.</p>' + (err ? '<p class="sm bad">' + err + '</p>' : '') + fld('Contraseña del Excel', 'xlpw', '', 'type="password"') + '<button class="btn w p" data-a="xlPwOk">Abrir</button>');
 const xcell = (r, k) => k == null || k < 0 ? '' : r[k] == null ? '' : r[k];
 const xokSheet = s => XT[s.tipo] && XT[s.tipo].req.every(f => s.map[f] != null && s.map[f] >= 0);
 function vExcel() {
   const sel = (i, f, s) => `<div class="row" style="margin-bottom:.3rem"><div class="g sm">${XF[f]}${XT[s.tipo].req.includes(f) ? ' *' : ''}</div><select style="width:55%" data-ch="xlMap" data-i="${i}" data-f="${f}"><option value="-1">— No tiene —</option>${s.raw.map((h, k) => `<option value="${k}"${s.map[f] === k ? ' selected' : ''}>${esc(h || 'Columna ' + (k + 1))}</option>`).join('')}</select></div>`;
   return head('Importar de Excel', 'Trae tus datos sin volver a escribirlos', true) + `<main>
   ${xl ? `<div class="card"><h2>Archivo</h2><b>${esc(xl.name)}</b><p class="sm mut" style="margin:.3rem 0 0">Revisa lo que entendí de cada hoja. Si algo no es, cámbialo. Lo marcado con * es obligatorio.</p></div>
+  ${xl.sheets.some(s => s.tipo === 'prest') ? `<div class="card"><h2>¿Cuál es tu dinero?</h2><p class="sm mut" style="margin:.2rem 0 .4rem">Para no contar como de un socio lo que es tuyo. Escribe tu nombre tal como sale en el Excel (y otros nombres que signifiquen «tú»), separados por coma.</p><input data-ch="xlYo" value="${esc(xl.yo || '')}" placeholder="Ej.: Familia Oliveros Márquez, Abraham"></div>` : ''}
   ${xl.sheets.map((s, i) => `<div class="card"><h2>Hoja «${esc(s.n)}» · ${s.data.length} filas</h2><label>¿Qué contiene?</label><select data-ch="xlTipo" data-i="${i}"><option value="">— No importar esta hoja —</option>${Object.entries(XT).map(t => `<option value="${t[0]}"${s.tipo === t[0] ? ' selected' : ''}>${t[1].n}</option>`).join('')}</select>
    ${XT[s.tipo] ? `<label>¿Qué columna es cada dato?</label>${XT[s.tipo].f.map(f => sel(i, f, s)).join('')}${xExtraHtml(s, i)}
    ${xokSheet(s) ? `<p class="sm mut" style="margin:.5rem 0 .2rem">Así quedarían las primeras filas:</p>${s.data.slice(0, 3).map(r => `<div class="li sm"><div class="g">${XT[s.tipo].f.filter(f => s.map[f] >= 0).map(f => { const v = xcell(r, s.map[f]); return esc(f === 'fecha' ? (xdate(v) ? fdate(dkey(xdate(v))) : '¿fecha?') : ['precio', 'costo', 'total', 'debe', 'prestado', 'apagar', 'saldo', 'cuota'].includes(f) ? money(xnum(v)) : String(v)); }).join(' · ')}</div></div>`).join('')}` : '<p class="sm bad">Falta indicar una columna obligatoria (*).</p>'}` : ''}</div>`).join('')}
@@ -1704,9 +1812,14 @@ Object.assign(A, {
 AYUDA.excel = 'Elige tu archivo de Excel. La app propone qué es cada hoja y cada columna; corrige lo que no coincida y toca Importar. Si algo sale mal, puedes deshacer la importación.';
 Object.assign(A, {
   xlPick: () => (xlInb = '', 0) || NB && NB.pickSheet ? NB.pickSheet() : document.getElementById('xlf').click(),
-  xlCancel: () => { xl = null; xlInb = ''; render(); },
+  xlPwOk: () => { const pw = val('xlpw'); if (!pw) return toast('Escribe la contraseña'); if (!_encPend) return closeSheet();
+    const box = $('#sheetbox'); if (box) box.innerHTML = '<div style="text-align:center;padding:2rem"><div class="big">🔓</div><p>Descifrando…</p></div>';
+    setTimeout(async () => { try { const clear = _decryptAgile(_encPend.buf, pw); const nm = _encPend.name; _encPend = null; closeSheet(); await xPrep(await readXlsx(clear), nm); }
+      catch (e) { xlPwAsk(e && e.message === 'PASSWORD' ? 'Esa contraseña no es. Inténtalo de nuevo.' : 'No pude abrir este archivo. ¿Seguro es un Excel con contraseña?'); } }, 30); },
+  xlCancel: () => { xl = null; xlInb = ''; _encPend = null; render(); },
   xlImport: () => {
     const id = uid(), k = { carta: 0, insumos: 0, ventas: 0, gastos: 0, fiados: 0, deudas: 0, prest: 0 }, act = { carta: 0, insumos: 0 };
+    if (xl.yo != null) S.pYo = [...new Set((S.pYo || []).concat(String(xl.yo).split(',').map(s => s.trim()).filter(Boolean)))];
     for (const s of xl.sheets.filter(xokSheet)) for (const r of s.data) {
       const g = f => xcell(r, s.map[f]), n = String(g('nombre')).trim(), xo = xExtra(s, r);
       if (s.tipo === 'carta') { const p = Math.round(xnum(g('precio'))); if (!n || p <= 0) continue; const e = S.productos.find(x => norm(x.n) === norm(n)), c = Math.round(xnum(g('costo'))), cat = String(g('cat')).trim();
@@ -1717,8 +1830,11 @@ Object.assign(A, {
         S.ventas.push({ id: uid(), num: ++S.nfac, ts, prop: 0, mes: '', dom: false, dir: '', costo: 0, items: [{ n: n || 'Venta importada', p: t, c: 1 }], total: t, desc: 0, pago: /transf|nequi|davi|banc|qr|tarjeta/.test(m) ? 'transfer' : 'efectivo', mesa: '', cli: '', ref: '', imp: id }); k.ventas++; }
       else if (s.tipo === 'gastos') { const t = Math.round(xnum(g('total'))); if (!n || t <= 0) continue; const cat = String(g('cat')).trim();
         S.gastos.push({ id: uid(), ts: xdate(g('fecha')) || Date.now(), c: n, m: t, cat: CAT_NEG.find(c => norm(c) === norm(cat)) || 'Otro', medio: 'efectivo', imp: id }); k.gastos++; }
-      else if (s.tipo === 'prest') { const m = Math.round(xnum(g('prestado'))); if (!n || m <= 0) continue; const cd = norm(g('cada')).replace(/mensw*/, 'mes'), ck = Object.keys(CADA_D).find(c => cd && cd.includes(norm(CADA_D[c]))) || 'dia';
-        const l = { id: uid(), ts: xdate(g('fecha')) || Date.parse(dkey() + 'T12:00'), cli: n, tel: String(g('tel')).replace(/D/g, ''), neg: '', doc: '', m, pct: xnum(g('interes')), modo: 'fijo', n: Math.round(xnum(g('plazo'))) || 1, cada: ck, nota: '', pagos: [], vis: [], ord: S.prest.length, imp: id };
+      else if (s.tipo === 'prest') { const m = Math.round(xnum(g('prestado'))); if (!n || m <= 0) continue; const cd = norm(g('cada')).replace(/mens\w*/, 'mes'), ck = Object.keys(CADA_D).find(c => cd && cd.includes(norm(CADA_D[c]))) || 'dia';
+        const sp = pSplitCli(n), prop = s.map.propietario >= 0 ? g('propietario') : '', obs = s.map.obs >= 0 ? g('obs') : ''; let pct = xnum(g('interes')); if (pct > 0 && pct <= 1) pct = pct * 100;
+        const apo = pParseApo(m, prop, obs);
+        const l = { id: uid(), ts: xdate(g('fecha')) || Date.parse(dkey() + 'T12:00'), cli: sp.cli, resp: sp.resp, tel: String(g('tel')).replace(/\D/g, ''), neg: '', doc: '', m, pct, modo: 'fijo', n: Math.round(xnum(g('plazo'))) || 1, cada: ck, nota: obs && String(obs).trim() ? String(obs).trim().slice(0, 200) : '', apo, pagos: [], vis: [], ord: S.prest.length, imp: id };
+        apo.forEach(a => { if (a.n && !socs().some(z => norm(z.n) === norm(a.n))) socs().push({ id: uid(), n: a.n, tel: '', rep: 100, cada: '', nota: 'Importado', imp: id }); });
         const ab = Math.round(xnum(g('abonado'))); if (ab > 0) { const c = pCalc(l), it = Math.min(c.intTot, Math.round(ab * c.intTot / c.total)); l.pagos.push({ id: uid(), ts: l.ts, cap: Math.min(m, ab - it), int: it, imp: 1 }); }
         if (xo) l.x = xo; S.prest.push(l); k.prest++; }
       else if (s.tipo === 'deudas') { const pr = Math.round(xnum(g('prestado'))), ap = Math.round(xnum(g('apagar'))), sa = Math.round(xnum(g('saldo'))), t = s.map.saldo >= 0 ? sa : (ap || pr); if (!n || t <= 0 || S.deudas.some(x => norm(x.n) === norm(n))) continue;
@@ -1735,7 +1851,7 @@ Object.assign(A, {
     S.impLast = { id, t: fdate(dkey()) + ' · ' + xl.name + ': ' + t }; xl = null; if (xlInb && NB && NB.inboxDone) NB.inboxDone(xlInb); xlInb = ''; done('Importado: ' + t);
   },
   xlUndo: () => { const id = S.impLast && S.impLast.id; if (!id) return;
-    ['productos', 'insumos', 'ventas', 'gastos', 'clientes', 'deudas', 'prest'].forEach(a => S[a] = S[a].filter(x => x.imp !== id)); S.clientes.forEach(c => c.movs = c.movs.filter(m => m.imp !== id));
+    ['productos', 'insumos', 'ventas', 'gastos', 'clientes', 'deudas', 'prest'].forEach(a => S[a] = S[a].filter(x => x.imp !== id)); if (S.psoc) S.psoc = S.psoc.filter(z => z.imp !== id); S.clientes.forEach(c => c.movs = c.movs.filter(m => m.imp !== id));
     S.impLast = null; done('Importación deshecha. Lo que solo se actualizó (precios, cantidades) no cambia.'); }
 });
 window.financeFile = (name, b64) => { if (!b64) return toast('No se pudo abrir el archivo'); const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); xLoad(name, u.buffer); };
@@ -1744,6 +1860,8 @@ document.addEventListener('change', e => {
   if (t.id === 'xlf' && t.files[0]) { const f = t.files[0]; f.arrayBuffer().then(b => xLoad(f.name, b)); }
   if (t.dataset.ch === 'xlTipo') { const s = xl.sheets[+t.dataset.i]; s.tipo = t.value; s.map = xGuessMap(s.heads, s.tipo); render(); }
   if (t.dataset.ch === 'xlMap') { xl.sheets[+t.dataset.i].map[t.dataset.f] = +t.value; render(); }
+  if (t.dataset.ch === 'xlYo') { xl.yo = t.value; }
+  if (t.dataset.ch === 'pFResp') { pFResp = t.value; render(); }
 });
 
 document.addEventListener('click', e => {
@@ -2256,7 +2374,7 @@ VIEWS.ger = vGer;
 let codModo = 'sell', codBuf = '', codT = 0;
 const codFind = c => { c = String(c || '').trim(); return c ? S.productos.find(p => p.cod && String(p.cod).trim() === c) : null; };
 function codSell(c) { const p = codFind(c); if (!p) { toast('El código ' + c + ' no está en tus productos. Ábrelo en Productos y guárdale el código.'); return false; } A.add({ id: p.id }); toast('＋ ' + p.n); return true; }
-window.financeCode = c => { if (!c) return toast('No pude leer el código. Acércalo, con buena luz y derecho.'); if (codModo === 'field') { const el = document.getElementById('pcod'); if (el) el.value = c; toast('Código leído'); } else codSell(c); };
+window.financeCode = c => { if (codModo === 'pair') { codModo = 'sell'; return lanOnQr(c); } if (!c) return toast('No pude leer el código. Acércalo, con buena luz y derecho.'); if (codModo === 'field') { const el = document.getElementById('pcod'); if (el) el.value = c; toast('Código leído'); } else codSell(c); };
 Object.assign(A, {
   codScan: d => { codModo = d.m || 'sell'; if (!NB || !NB.scanCode) return toast('La cámara solo funciona en el teléfono'); toast('Toma la foto del código de barras'); NB.scanCode(); },
   listaEnv: () => { if (!S.productos.length) return toast('Aún no tienes productos'); const L = [['Nombre', 'Precio de venta', 'Costo', 'Categoría', 'Mínimo', 'Código de barras']]; S.productos.forEach(p => { const i = revIns(p); L.push([p.n, p.p, Math.round((i && i.cu) || p.costo || 0), p.cat || '', i ? i.min || 0 : 0, p.cod || '']); });
@@ -2567,3 +2685,117 @@ window.financeStats = s => {
   sheet(`<h3>📊 Descargas del APK</h3><p class="sm mut">Total por versión, desde GitHub.</p>${rows}<div class="xrow"><span><b>Total</b></span><b>${d.total || 0}</b></div>`);
 };
 try { if (NB && NB.canUpdate && NB.canUpdate()) setTimeout(() => { try { NB.checkUpdate(); } catch (e) {} }, 1500); } catch (e) {}
+
+/* ====================== ENLACE EN VIVO CON FINANCE PC (sin nube) ======================
+   El PC es el servidor y muestra un QR: DHSYNC1|<ip>|<puerto>|<clave_hex>. El teléfono escanea,
+   verifica con /ping y sincroniza de dos vías con /sync. La petición HTTP y el cifrado DHFINBK1 los
+   hace el código nativo (Bridge lanPing/lanSync) para esquivar CORS y el bloqueo de tráfico en claro
+   del WebView. PRIVACIDAD: la clave y la conexión viven SOLO en memoria (se pierden al cerrar la app);
+   nada se descifra en disco ni sube a internet. */
+let LAN = null;              // { ip, port, key, base, device } — SOLO en memoria (RAM)
+let lanState = 'off';        // off | pairing | ok | error | syncing
+let lanMsg = '';
+let lanPoll = 0, lanPushT = 0, lanBusy = false, lanAgain = false;
+const lanReqs = {};          // promesas pendientes por reqId
+let lanReqN = 0;
+
+function lanCall(method, args) {
+  return new Promise((resolve, reject) => {
+    if (!NB || !NB[method]) return reject(new Error('solo-telefono'));
+    const id = 'l' + (++lanReqN);
+    lanReqs[id] = { resolve, reject };
+    setTimeout(() => { if (lanReqs[id]) { delete lanReqs[id]; reject(new Error('sin respuesta')); } }, 30000);
+    try { NB[method](id, ...args); } catch (e) { delete lanReqs[id]; reject(e); }
+  });
+}
+window.financeLan = (id, json) => {
+  const p = lanReqs[id]; if (!p) return; delete lanReqs[id];
+  let o = null; try { o = JSON.parse(json); } catch (e) {}
+  p.resolve(o || {});
+};
+
+function lanSet(state, msg) { lanState = state; if (msg != null) lanMsg = msg; if (cur().v === 'link') render(); }
+
+// Lee el QR: DHSYNC1|ip|puerto|clave
+function lanOnQr(text) {
+  const t = String(text || '').trim();
+  const m = /^DHSYNC1\|([^|]+)\|(\d+)\|([0-9a-fA-F]+)$/.exec(t);
+  if (!m) { lanSet('error', 'Ese QR no es de Finance PC. En el computador abre Finance › «Sincronizar con el teléfono» y muestra el QR.'); return; }
+  LAN = { ip: m[1], port: +m[2], key: m[3].toLowerCase(), base: 'http://' + m[1] + ':' + m[2], device: '' };
+  lanSet('pairing', 'Conectando con el PC (' + LAN.ip + ')…');
+  lanVerify();
+}
+
+async function lanVerify() {
+  if (!LAN) return;
+  try {
+    const r = await lanCall('lanPing', [LAN.base, LAN.key]);
+    if (r.code === 200) { let b = {}; try { b = JSON.parse(r.body); } catch (e) {} LAN.device = b.device || ''; lanSet('ok', 'Conectado' + (LAN.device ? ' con ' + LAN.device : '') + '.'); lanSyncNow(); lanStartPoll(); }
+    else if (r.code === 401) lanSet('error', 'La clave del QR no coincide. Vuelve a mostrar el QR en el PC y escanéalo otra vez.');
+    else lanSet('error', 'No encontré el PC en la red. Revisa que estén en la misma WiFi (o Tailscale) y que Finance PC esté abierto mostrando el QR.');
+  } catch (e) { lanSet('error', e.message === 'solo-telefono' ? 'El enlace solo funciona desde el teléfono.' : 'No pude conectar. ' + (e.message || '')); }
+}
+
+// Intercambio de dos vías: envía el paquete del teléfono y aplica la respuesta del PC.
+async function lanSyncNow() {
+  if (!LAN || lanBusy) { if (LAN) lanAgain = true; return; }
+  lanBusy = true;
+  if (lanState !== 'ok') lanSet('syncing');
+  try {
+    const pkg = window.FinanceSync.toPackage(S, { device: 'telefono', business: S.negocio || '' });
+    const r = await lanCall('lanSync', [LAN.base, LAN.key, JSON.stringify(pkg)]);
+    if (!r.ok) throw new Error(r.err === 'clave' ? 'clave' : (r.err || 'error'));
+    const back = JSON.parse(r.data);
+    const sum = window.FinanceSync.applyPackage(S, back);
+    if (sum && sum.ok && (sum.added || sum.updated || sum.deleted)) { saveNoPush(); if (cur().v !== 'link') render(); }
+    else saveNoPush();
+    LAN.last = Date.now();
+    if (lanState !== 'ok') lanSet('ok', 'Sincronizado.'); else if (cur().v === 'link') render();
+  } catch (e) {
+    if (e.message === 'clave') lanSet('error', 'La clave dejó de ser válida. Escanea el QR de nuevo.');
+    else lanSet('error', 'Se perdió la conexión con el PC. Reintentando…');
+  } finally {
+    lanBusy = false;
+    if (lanAgain) { lanAgain = false; lanSyncNow(); }
+  }
+}
+
+// Guarda sin disparar otro push (evita bucle con lanOnSave).
+function saveNoPush() { const h = lanOnSave; lanOnSave = null; try { save(); } finally { lanOnSave = h; } }
+
+function lanStartPoll() { clearInterval(lanPoll); lanPoll = setInterval(() => { if (LAN && !lanBusy) lanSyncNow(); }, 4000); }
+function lanStop() { clearInterval(lanPoll); lanPoll = 0; LAN = null; lanAgain = false; lanSet('off', ''); }
+
+// Se llama en cada guardado local (ver save()): empuja los cambios al PC, con un pequeño retraso.
+var lanOnSave = function () { if (!LAN) return; clearTimeout(lanPushT); lanPushT = setTimeout(() => lanSyncNow(), 600); };
+
+VIEWS.link = vLink;
+function vLink() {
+  const on = !!LAN, badge = { off: '', pairing: '🔄 Conectando…', ok: '🟢 Conectado', error: '⚠️ ' , syncing: '🔄 Sincronizando…' }[lanState] || '';
+  const estado = on
+    ? `<div class="card"><h2>${lanState === 'ok' ? '🟢 Conectado con el PC' : lanState === 'error' ? '⚠️ Problema de conexión' : '🔄 Conectando…'}</h2>
+        <p class="sm">${esc(lanMsg || '')}</p>
+        <p class="sm mut">PC: ${esc(LAN.ip)}:${LAN.port}${LAN.device ? ' · ' + esc(LAN.device) : ''}${LAN.last ? ' · al día ' + new Date(LAN.last).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' }) : ''}</p>
+        <div class="grid2"><button class="btn p" data-a="lanSync">Sincronizar ahora</button><button class="btn d" data-a="lanOff">Desconectar</button></div></div>`
+    : `<div class="card"><h2>Conectar con el PC</h2>
+        <p class="sm">Enlaza este teléfono con <b>Finance</b> en el computador para que los préstamos, pagos, socios y clientes queden <b>iguales en los dos</b>, al instante.</p>
+        <button class="btn w p" data-a="lanScan">📷 Escanear el QR del PC</button>
+        ${lanState === 'error' ? `<p class="sm bad" style="margin-top:.6rem">${esc(lanMsg)}</p>` : ''}</div>`;
+  return head('Conectar con el PC', 'Enlace en vivo, sin internet', true) + `<main>${estado}
+    <div class="card"><h2>Cómo funciona</h2>
+      <p class="sm">1. En el computador abre <b>Finance</b> y entra a <b>«Sincronizar con el teléfono»</b>. Aparece un <b>QR</b>.</p>
+      <p class="sm">2. Toca <b>«Escanear el QR del PC»</b> y apunta la cámara al código.</p>
+      <p class="sm">3. Listo: desde ahí se mantienen al día solos mientras los dos estén abiertos.</p></div>
+    <div class="card"><h2>Lo importante</h2>
+      <p class="sm">• Funciona por <b>la misma red WiFi</b>, o de lejos con <b>Tailscale</b> (una app gratis que une tus aparatos).</p>
+      <p class="sm">• <b>Nada sube a internet.</b> Los datos van directo del teléfono al computador, cifrados.</p>
+      <p class="sm">• La clave del enlace vive solo mientras la app está abierta: si la cierras, vuelve a escanear el QR.</p>
+      <p class="sm mut">Si el PC no aparece: revisa que esté abierto mostrando el QR y que Windows permita a Finance en «redes privadas».</p></div></main>`;
+}
+Object.assign(A, {
+  lanScan: () => { if (!NB || !NB.scanCode) { lanSet('error', 'La cámara (y el enlace) solo funcionan en el teléfono.'); return; } codModo = 'pair'; toast('Apunta al QR que muestra el PC'); NB.scanCode(); },
+  lanSync: () => { if (LAN) { toast('Sincronizando…'); lanSyncNow(); } },
+  lanOff: () => { lanStop(); toast('Desconectado del PC'); }
+});
+// Al volver del fondo, si seguía enlazado, sincroniza para traer lo nuevo del PC.
+(function () { const prev = window.financeResume; window.financeResume = function () { try { prev && prev(); } catch (e) {} if (LAN && !lanBusy) lanSyncNow(); }; })();

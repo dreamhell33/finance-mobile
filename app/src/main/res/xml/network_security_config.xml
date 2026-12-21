@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Permite conexiones HTTP en claro SOLO para el enlace en vivo con Finance PC por la red local
+     (misma WiFi o Tailscale). La interfaz (WebView) sigue cargando solo file:// y nada sube a internet;
+     el servidor es el PC del propio usuario, con clave de emparejamiento del QR. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
