@@ -1,7 +1,7 @@
 {
-  "versionCode": 23,
-  "versionName": "1.20",
-  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.20/finance.apk",
-  "sha256": "ba41eab9ac6b64b7871b5a649737787dff110eb2ae58678b94b5f222a4e54969",
-  "notas": "Importar tu Excel es más claro: reconoce tu 'Control de Cobros', separa tu dinero del de los socios y ya no infla el total. Si tu licencia es de un solo uso, la app abre directo en lo tuyo, sin preguntas de más. (Técnico: 'Generar licencias' queda en la pantalla de inicio.)"
+  "versionCode": 24,
+  "versionName": "1.21",
+  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.21/finance.apk",
+  "sha256": "1319366913668485b62293cb549cd01b0b6d8bf0ae8db76a16267e0c73a9eb65",
+  "notas": "Los cobros ahora cuadran con tu Excel de Control de Cobros: el atraso se cuenta desde la fecha de cobro real, no desde que prestaste. Se acabaron los atrasos falsos de 100+ días; a quien de verdad está vencido se le sigue marcando. Sirve igual para cualquier cliente que use ese mismo Excel."
 }
