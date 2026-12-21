@@ -1,7 +1,7 @@
 {
-  "versionCode": 20,
-  "versionName": "1.17",
-  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.17/finance.apk",
-  "sha256": "c8e83299401201ab77f824e8a2f21398bf1a493f0de50763aa020e00beab1144",
-  "notas": "Pequeña mejora: en Ajustes → Actualizaciones ahora se explica que la app se actualiza sola, sin reinstalar nada y sin perder tus datos. Instálala sobre la que ya tienes."
+  "versionCode": 21,
+  "versionName": "1.18",
+  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.18/finance.apk",
+  "sha256": "dd9513bee35032fa1022c3e1054da208759934b2c0e2a547b77d26a7b5384422",
+  "notas": "Novedad: ahora puedes conectar el teléfono con Finance en el computador y que queden iguales al instante. En el menú entra a «Conectar con el PC» y escanea el QR que muestra Finance en la computadora. Funciona por tu misma red WiFi (o con Tailscale) y nada sube a internet: los datos van directo y cifrados del teléfono al PC."
 }
