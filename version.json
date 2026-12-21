@@ -1,7 +1,7 @@
 {
-  "versionCode": 21,
-  "versionName": "1.18",
-  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.18/finance.apk",
-  "sha256": "dd9513bee35032fa1022c3e1054da208759934b2c0e2a547b77d26a7b5384422",
-  "notas": "Novedad: ahora puedes conectar el teléfono con Finance en el computador y que queden iguales al instante. En el menú entra a «Conectar con el PC» y escanea el QR que muestra Finance en la computadora. Funciona por tu misma red WiFi (o con Tailscale) y nada sube a internet: los datos van directo y cifrados del teléfono al PC."
+  "versionCode": 23,
+  "versionName": "1.20",
+  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.20/finance.apk",
+  "sha256": "ba41eab9ac6b64b7871b5a649737787dff110eb2ae58678b94b5f222a4e54969",
+  "notas": "Importar tu Excel es más claro: reconoce tu 'Control de Cobros', separa tu dinero del de los socios y ya no infla el total. Si tu licencia es de un solo uso, la app abre directo en lo tuyo, sin preguntas de más. (Técnico: 'Generar licencias' queda en la pantalla de inicio.)"
 }
