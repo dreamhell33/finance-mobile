@@ -1657,13 +1657,19 @@ const pYo = () => (S.pYo || []).map(norm).filter(Boolean);
 const esMio = n => { const x = norm(n); return !x || pYo().some(y => x.includes(y) || y.includes(x)); };
 function pSplitCli(raw) { const m = String(raw || '').match(/^(.*?)\s*\(([^)]*)\)\s*$/); if (m && m[1].trim()) return { cli: m[1].trim(), resp: m[2].trim() }; return { cli: String(raw || '').trim(), resp: '' }; }
 const pApoMerge = ap => { const o = {}; ap.forEach(a => o[a.n] = (o[a.n] || 0) + a.m); return Object.keys(o).map(n => ({ n, m: o[n] })); };
+/* Unir dueños del dinero: variantes del mismo nombre escritas distinto (Ana / Ana K / Ana Karina)
+   se vuelven un solo socio. xlRen mapea el nombre del Excel -> el nombre final que la persona
+   confirmó en «Confirma tus socios». Si no tocó nada, cada nombre queda igual (comportamiento de antes). */
+let xlRen = {};
+const ownFinal = n => { const k = norm(n); return xlRen[k] != null ? xlRen[k] : String(n || '').trim(); };
+const pOwnerSplit = s => String(s || '').split(/\s*[-,/&]\s*|\s+y\s+/).map(x => x.trim()).filter(Boolean);
 function pParseApo(cap, prop, obs) {
   const ap = []; let sum = 0; const re = /([\d][\d.,]*)\s*de\s+([^-,;|\n]+)/gi, o = String(obs || ''); let m;
-  while ((m = re.exec(o))) { const mo = xnum(m[1]), nom = m[2].trim().replace(/\s+/g, ' '); if (mo > 0 && nom && nom.length < 40) { ap.push({ n: esMio(nom) ? '' : nom, m: Math.round(mo) }); sum += mo; } }
+  while ((m = re.exec(o))) { const mo = xnum(m[1]), nom0 = m[2].trim().replace(/\s+/g, ' '), nom = ownFinal(nom0); if (mo > 0 && nom0 && nom0.length < 40) { ap.push({ n: esMio(nom) ? '' : nom, m: Math.round(mo) }); sum += mo; } }
   if (ap.length) { if (cap - sum > 500) ap.push({ n: '', m: Math.round(cap - sum) }); return pApoMerge(ap); }
-  const names = String(prop || '').split(/\s*[-,/&]\s*|\s+y\s+/).map(s => s.trim()).filter(Boolean);
-  if (names.length <= 1) return [{ n: (!prop || esMio(prop)) ? '' : String(prop).trim(), m: Math.round(cap) }];
-  const each = Math.round(cap / names.length); return pApoMerge(names.map(nm => ({ n: esMio(nm) ? '' : nm, m: each })));
+  const names = pOwnerSplit(prop);
+  if (names.length <= 1) { const fin = ownFinal(prop); return [{ n: (!prop || esMio(fin)) ? '' : fin, m: Math.round(cap) }]; }
+  const each = Math.round(cap / names.length); return pApoMerge(names.map(nm => { const fin = ownFinal(nm); return { n: esMio(fin) ? '' : fin, m: each }; }));
 }
 /* Aportes de un préstamo (compatibles con los viejos que solo tenían un socio). */
 const apoOf = l => (l.apo && l.apo.length) ? l.apo : [{ n: l.soc ? socN(l.soc) : '', m: l.m }];
@@ -1697,7 +1703,15 @@ function xPrep(sheets, name) {
     return { n: s.n, raw: s.rows[hdr].map(c => String(c)), heads, data: s.rows.slice(hdr + 1), tipo, map: xGuessMap(heads, tipo), extra: [] };
   }) };
   if (!xl.sheets.length) { xl = null; return toast('El archivo no tiene datos que pueda leer'); }
-  if (xl.sheets.some(s => s.tipo === 'prest')) { const yo = new Set((S.pYo || []).slice()); xl.sheets.forEach(s => { if (s.tipo === 'prest' && !/familiar/i.test(s.n) && s.map.propietario >= 0) s.data.forEach(r => { const v = String(xcell(r, s.map.propietario)).trim(); if (v && v.length < 40) yo.add(v); }); }); xl.yo = [...yo].slice(0, 6).join(', '); }
+  if (xl.sheets.some(s => s.tipo === 'prest')) {
+    const yo = new Set((S.pYo || []).slice()), nombres = new Set(), reO = /([\d][\d.,]*)\s*de\s+([^-,;|\n]+)/gi;
+    xl.sheets.forEach(s => { if (s.tipo !== 'prest' || /familiar/i.test(s.n)) return; s.data.forEach(r => {
+      if (s.map.propietario >= 0) { const v = String(xcell(r, s.map.propietario)).trim(); if (v && v.length < 40) { yo.add(v); pOwnerSplit(v).forEach(x => nombres.add(x)); } }
+      if (s.map.obs >= 0) { const o = String(xcell(r, s.map.obs)); let m; reO.lastIndex = 0; while ((m = reO.exec(o))) { const nm = m[2].trim().replace(/\s+/g, ' '); if (nm && nm.length < 40) nombres.add(nm); } }
+    }); });
+    xl.yo = [...yo].slice(0, 6).join(', ');
+    xl.socs = [...nombres].filter(n => n && !esMio(n)).slice(0, 30).map(raw => ({ raw, final: raw }));
+  }
   V.stack = V.stack.filter(x => x.v !== 'excel'); go('excel');
 }
 async function xLoad(name, buf) {
@@ -1726,6 +1740,7 @@ function vExcel() {
   return head('Importar de Excel', 'Trae tus datos sin volver a escribirlos', true) + `<main>
   ${xl ? `<div class="card"><h2>Archivo</h2><b>${esc(xl.name)}</b><p class="sm mut" style="margin:.3rem 0 0">Revisa lo que entendí de cada hoja. Si algo no es, cámbialo. Lo marcado con * es obligatorio.</p></div>
   ${xl.sheets.some(s => s.tipo === 'prest') ? `<div class="card"><h2>¿Cuál es tu dinero?</h2><p class="sm mut" style="margin:.2rem 0 .4rem">Para no contar como de un socio lo que es tuyo. Escribe tu nombre tal como sale en el Excel (y otros nombres que signifiquen «tú»), separados por coma.</p><input data-ch="xlYo" value="${esc(xl.yo || '')}" placeholder="Ej.: Familia Oliveros Márquez, Abraham"></div>` : ''}
+  ${xl.socs && xl.socs.length ? `<div class="card"><h2>👥 Confirma tus socios</h2><p class="sm mut" style="margin:.2rem 0 .4rem">Estos son los dueños del dinero que encontré. Si un mismo socio está escrito de varias formas (Ana, Ana K, Ana Karina), ponle el <b>mismo nombre</b> a todos y la app los junta en uno solo. Si alguno eres tú, déjalo vacío.</p>${xl.socs.map((o, i) => `<div class="row" style="margin-bottom:.3rem"><div class="g sm">${esc(o.raw)}</div><input style="width:55%" data-ch="xlSoc" data-i="${i}" value="${esc(o.final)}" placeholder="Es mío (vacío)"></div>`).join('')}</div>` : ''}
   ${xl.sheets.map((s, i) => `<div class="card"><h2>Hoja «${esc(s.n)}» · ${s.data.length} filas</h2><label>¿Qué contiene?</label><select data-ch="xlTipo" data-i="${i}"><option value="">— No importar esta hoja —</option>${Object.entries(XT).map(t => `<option value="${t[0]}"${s.tipo === t[0] ? ' selected' : ''}>${t[1].n}</option>`).join('')}</select>
    ${XT[s.tipo] ? `<label>¿Qué columna es cada dato?</label>${XT[s.tipo].f.map(f => sel(i, f, s)).join('')}${xExtraHtml(s, i)}
    ${xokSheet(s) ? `<p class="sm mut" style="margin:.5rem 0 .2rem">Así quedarían las primeras filas:</p>${s.data.slice(0, 3).map(r => `<div class="li sm"><div class="g">${XT[s.tipo].f.filter(f => s.map[f] >= 0).map(f => { const v = xcell(r, s.map[f]); return esc(f === 'fecha' ? (xdate(v) ? fdate(dkey(xdate(v))) : '¿fecha?') : ['precio', 'costo', 'total', 'debe', 'prestado', 'apagar', 'saldo', 'cuota'].includes(f) ? money(xnum(v)) : String(v)); }).join(' · ')}</div></div>`).join('')}` : '<p class="sm bad">Falta indicar una columna obligatoria (*).</p>'}` : ''}</div>`).join('')}
@@ -1820,6 +1835,7 @@ Object.assign(A, {
   xlImport: () => {
     const id = uid(), k = { carta: 0, insumos: 0, ventas: 0, gastos: 0, fiados: 0, deudas: 0, prest: 0 }, act = { carta: 0, insumos: 0 };
     if (xl.yo != null) S.pYo = [...new Set((S.pYo || []).concat(String(xl.yo).split(',').map(s => s.trim()).filter(Boolean)))];
+    xlRen = {}; (xl.socs || []).forEach(o => { if (o && o.raw) xlRen[norm(o.raw)] = String(o.final || '').trim(); });
     for (const s of xl.sheets.filter(xokSheet)) for (const r of s.data) {
       const g = f => xcell(r, s.map[f]), n = String(g('nombre')).trim(), xo = xExtra(s, r);
       if (s.tipo === 'carta') { const p = Math.round(xnum(g('precio'))); if (!n || p <= 0) continue; const e = S.productos.find(x => norm(x.n) === norm(n)), c = Math.round(xnum(g('costo'))), cat = String(g('cat')).trim();
@@ -1861,6 +1877,7 @@ document.addEventListener('change', e => {
   if (t.dataset.ch === 'xlTipo') { const s = xl.sheets[+t.dataset.i]; s.tipo = t.value; s.map = xGuessMap(s.heads, s.tipo); render(); }
   if (t.dataset.ch === 'xlMap') { xl.sheets[+t.dataset.i].map[t.dataset.f] = +t.value; render(); }
   if (t.dataset.ch === 'xlYo') { xl.yo = t.value; }
+  if (t.dataset.ch === 'xlSoc' && xl.socs) { xl.socs[+t.dataset.i].final = t.value; }
   if (t.dataset.ch === 'pFResp') { pFResp = t.value; render(); }
 });
 
