@@ -1,7 +1,7 @@
 {
-  "versionCode": 24,
-  "versionName": "1.21",
-  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.21/finance.apk",
-  "sha256": "1319366913668485b62293cb549cd01b0b6d8bf0ae8db76a16267e0c73a9eb65",
-  "notas": "Los cobros ahora cuadran con tu Excel de Control de Cobros: el atraso se cuenta desde la fecha de cobro real, no desde que prestaste. Se acabaron los atrasos falsos de 100+ días; a quien de verdad está vencido se le sigue marcando. Sirve igual para cualquier cliente que use ese mismo Excel."
+  "versionCode": 25,
+  "versionName": "1.22",
+  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.22/finance.apk",
+  "sha256": "9525ac39568b5d607115857668102afac2ccd867732de151c041c2d7a152536c",
+  "notas": "Arreglo importante: al reimportar tu Excel de Control de Cobros ya no se duplican los clientes ni los préstamos. Si tenías cuentas repetidas, al importar otra vez quedan en una sola. El atraso se cuenta mes a mes desde el mes más viejo sin pagar."
 }
