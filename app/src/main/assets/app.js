@@ -66,7 +66,8 @@ const licOk = m => !!LICM(m).active;
 const sMod = () => S.mod === 'P' ? 'P' : 'N';
 const pHome = () => false;
 function licFix() { if (LIC.tech || !LIC.mods) return; const p = LICM(sMod()), q = p.active ? p : LICM(sMod() === 'P' ? 'N' : 'P'); if (q.active) { LIC.until = q.until; LIC.days = q.days; LIC.trial = q.trial; } }
-function setupMod() { const t = (k, e, n, x) => `<button class="tile${sMod() === k ? ' sel' : ''}" data-a="setMod" data-k="${k}"><span class="e">${e}</span>${n}<small>${x}</small></button>`;
+function setupMod() { if (!LIC.tech && (licOk('N') ? !licOk('P') : licOk('P'))) return ''; /* Cliente con licencia de un solo uso: no preguntar «¿para qué?», ya lo define su licencia. */
+  const t = (k, e, n, x) => `<button class="tile${sMod() === k ? ' sel' : ''}" data-a="setMod" data-k="${k}"><span class="e">${e}</span>${n}<small>${x}</small></button>`;
   return `<div class="card"><h2>¿Para qué vas a usar Finance?</h2><div class="grid">${t('N', '🏪', 'Mi negocio', 'Ventas, pedidos, gastos, cuentas')}${t('P', '💸', 'Presto plata', 'Clientes, cobros, caja, socios')}</div><p class="sm mut">Cada uso lleva su propia licencia. Más adelante puedes añadir el otro.</p></div>`; }
 const OWNER_WA = '', OWNER_USER = '@isaak_182';
 const waNum = p => { let d = (p || '').replace(/\D/g, ''); if (d.length === 10) d = '57' + d; return d; };
@@ -175,8 +176,8 @@ function vInicio() {
   const P = t('P', '💸', 'Préstamos', g ? pPl(g, 'cobro') + ' para hoy' : 'Cobrar, clientes, caja y socios', 'P');
   it.push(...(sMod() === 'P' ? [P, N] : [N, P])); if (biz() && S.modos.personal) it.push(t('F', '👛', 'Mis finanzas', 'Mi plata personal', 'N'));
   /* Técnico: el menú principal son los tipos de negocio. Al tocar uno la app queda solo con ese negocio. */
-  if (LIC.tech) return head('Finance', 'Tipos de negocio') + `<main>${banner()}<p class="sm mut">Toca un negocio: la app queda solo con lo de ese negocio y sus datos de muestra. Para ver otro, usa «‹ Tipos de negocio».</p><div class="grid">${Object.entries(GIROS).map(g => '<button class="tile' + (S.neg.tipo === g[1] ? ' on' : '') + '" data-a="giroSet" data-k="' + g[0] + '"><span class="e">' + GIRO_E[g[0]] + '</span>' + g[1] + '</button>').join('')}${P}${biz() && S.modos.personal ? t('F', '👛', 'Mis finanzas', 'Mi plata personal', 'N') : ''}</div>
-  <button class="btn w p" data-a="go" data-v="ger" style="margin-top:.9rem">🧰 Gerencia: licencias de Mobile</button><div class="grid2"><button class="btn" data-a="go" data-v="ajustes">⚙️ Ajustes</button><button class="btn" data-a="go" data-v="acerca">ℹ️ Acerca de</button></div></main>`;
+  if (LIC.tech) return head('Finance', 'Tipos de negocio') + `<main>${banner()}<button class="btn w p" data-a="go" data-v="ger" style="margin-bottom:.9rem">🧰 Generar licencias</button><p class="sm mut">O toca un negocio para explorarlo: la app queda solo con ese negocio y sus datos de muestra. Para ver otro, usa «‹ Tipos de negocio».</p><div class="grid">${Object.entries(GIROS).map(g => '<button class="tile' + (S.neg.tipo === g[1] ? ' on' : '') + '" data-a="giroSet" data-k="' + g[0] + '"><span class="e">' + GIRO_E[g[0]] + '</span>' + g[1] + '</button>').join('')}${P}${biz() && S.modos.personal ? t('F', '👛', 'Mis finanzas', 'Mi plata personal', 'N') : ''}</div>
+  <div class="grid2"><button class="btn" data-a="go" data-v="ajustes">⚙️ Ajustes</button><button class="btn" data-a="go" data-v="acerca">ℹ️ Acerca de</button></div></main>`;
   return head('Finance', 'Elige a dónde quieres entrar') + `<main>${banner()}${avLic(dkey()).map(a => `<div class="warn" data-a="go" data-v="${a.go}">${esc(a.t)}</div>`).join('')}<div class="grid">${it.join('')}</div>${giroTech()}
   <div class="grid2"><button class="btn" data-a="go" data-v="ajustes">⚙️ Ajustes</button><button class="btn" data-a="go" data-v="acerca">ℹ️ Acerca de</button></div></main>`;
 }
@@ -653,7 +654,8 @@ function render() {
   if (locked) { nav.hidden = true; app.innerHTML = vLock(); return; }
   licFix();
   if (!LIC.tech && S.setup && !licOk('N') && !licOk('P')) { nav.hidden = true; app.innerHTML = vLicencia(); return; }
-  if (!S.setup) { nav.hidden = true; app.innerHTML = vSetup(); return; }
+  if (!S.setup) { if (!LIC.tech) { if (licOk('P') && !licOk('N')) S.mod = 'P'; else if (licOk('N') && !licOk('P')) S.mod = 'N'; } /* La licencia del cliente ya fija el uso: el setup entra directo al suyo. */
+    nav.hidden = true; app.innerHTML = vSetup(); return; }
   if (V.area === undefined) V.area = LIC.tech ? '' : S.area || '';
   if (!LIC.tech && !V.area) { V.area = cliArea(); V.stack = []; }  /* Cliente: queda fijo en el negocio que eligió */  /* abre directo donde se trabajó la última vez */
   const c = cur();
@@ -1206,7 +1208,8 @@ Object.assign(A, {
    Cada préstamo: cliente, capital, % de interés, plazo y frecuencia. Cada pago se separa en abono a capital y abono a intereses.
    modo 'fijo': el interés es un % de lo prestado, en cuotas iguales. modo 'saldo': el % se cobra cada periodo sobre el capital que falta. */
 let pPer = 'dia';
-const P_VIEWS = ['pmenu', 'psocs', 'psoc', 'prest', 'pgrp', 'cobrar', 'pruta', 'pmora', 'pprom', 'plist', 'pclis', 'pcli', 'prestamo', 'pcaja', 'pinf', 'pcfg'];
+let pProxD = 7;
+const P_VIEWS = ['pmenu', 'psocs', 'psoc', 'prest', 'pgrp', 'cobrar', 'pprox', 'pruta', 'pmora', 'pprom', 'plist', 'pclis', 'pcli', 'prestamo', 'pcaja', 'pinf', 'pcfg'];
 const P_MODO = { fijo: 'Cuotas fijas (el % es sobre lo prestado)', abono: 'Cuota con abono a capital (el % es sobre lo que falta)', saldo: 'Solo interés cada periodo; el capital al final' };
 const P_VEZ = { dia: 'diaria', semana: 'semanal', quincena: 'quincenal', mes: 'mensual' };
 const P_MSG = { hoy: 'Hola {nombre}, te saluda {negocio}. Te recuerdo el pago de {valor} para hoy {fecha}. ¡Muchas gracias!', atr: 'Hola {nombre}, te escribe {negocio}. Tienes un saldo pendiente de {valor} con {dias} días de atraso. ¿Me confirmas cuándo puedes ponerte al día?' };
@@ -1242,6 +1245,7 @@ function pAbono(l, key, cap, int, n, el, due) {
 const pNextCard = (l, c) => { const r = (a, b) => `<div class="row" style="margin:.25rem 0"><span class="mut">${a}</span><b>${b}</b></div>`;
   return `<div class="card"><h2>La cuota que viene</h2>${r('Fecha', fdate(c.prox))}${r('Abono a capital', money(c.qCap))}${r('Interés (' + l.pct + '% de ' + money(c.capPend) + ')', money(c.qInt))}${r('Total de la cuota', money(c.cuota))}<p class="sm mut" style="margin:.4rem 0 0">Si abona más a capital, la cuota siguiente baja: el interés se calcula sobre lo que le falte.</p></div>`; };
 function pCalc(l, key = dkey()) {
+  if (l.saldada) { const cap = pSum(l, 'cap'), int = pSum(l, 'int'); return { cap, int, capPend: 0, intPend: 0, intTot: int, total: l.m + int, cuota: 0, qCap: 0, qInt: 0, pend: 0, debe: 0, atraso: 0, prox: '', ok: true, sCap: 0, fin: '', saldada: true }; }
   const cap = pSum(l, 'cap'), int = pSum(l, 'int'), n = Math.max(1, l.n || 1), lim = l.modo === 'saldo' || l.modo === 'abono' ? 600 : n, ds = {}, due = k => ds[k] || (ds[k] = pDue(l, k)); let el = 0;
   while (el < lim && due(el + 1) <= key) el++;
   if (l.modo === 'abono') return pAbono(l, key, cap, int, n, el, due);
@@ -1276,7 +1280,7 @@ function pClis() {
 const pTile = t => `<button class="tile" data-a="${t[3]}" data-v="${t[4] || ''}" data-id="${t[5] || ''}" data-m="${t[5] || ''}"><span class="e">${t[0]}</span>${t[1]}<small>${t[2]}</small></button>`;
 const pGrps = () => { const g = pCobrar(), mora = g.filter(x => x.c.atraso > 0).length, act = S.prest.length - pAll().filter(x => x.c.ok).length; return [
   { k: 'cobranza', e: '🛵', n: 'Cobranza', s: mora ? pPl(mora, 'atrasado') + ' · ruta y promesas' : 'Ruta, atrasados, promesas', it: [
-    ['🛵', 'Ruta de cobro', 'En el orden que los visito', 'go', 'pruta'], ['⏰', 'Atrasados', mora ? pPl(mora, 'cliente') + ' en mora' : 'Nadie en mora', 'go', 'pmora'], ['🤝', 'Promesas de pago', 'Quién quedó de pagar', 'go', 'pprom']] },
+    ['🛵', 'Ruta de cobro', 'En el orden que los visito', 'go', 'pruta'], ['📅', 'Próximos cobros', 'Los que vencen en los próximos días', 'go', 'pprox'], ['⏰', 'Atrasados', mora ? pPl(mora, 'cliente') + ' en mora' : 'Nadie en mora', 'go', 'pmora'], ['🤝', 'Promesas de pago', 'Quién quedó de pagar', 'go', 'pprom']] },
   { k: 'caja', e: '💰', n: 'Caja', s: 'Base, entregas, recaudo, gastos', it: [
     ['💰', 'Caja de préstamos', 'Cuánta plata tengo', 'go', 'pcaja'], ['➕', 'Meter plata', 'Base o capital nuevo', 'pCajaNew', '', 'base'], ['⛽', 'Gasto de ruta', 'Gasolina, minutos', 'pCajaNew', '', 'gasto'], ['👛', 'Retiro', 'Plata que saco para mí', 'pCajaNew', '', 'retiro']] },
   { k: 'socios', e: '🤝', n: 'Socios', s: socs().length ? pPl(socs().length, 'socio') + ' · aportes y ganancia' : 'De quién es la plata', it: [
@@ -1312,7 +1316,7 @@ function vPrest() {
   return head('Préstamos', 'Resumen de hoy, ' + fdate(dkey())) + `<main><div class="card hero"><h2>Capital colocado</h2><div class="big">${money(colo)}</div><p class="sm" style="margin:.3rem 0 0">${pPl(act.length, 'préstamo activo', 'préstamos activos')} · en caja ${money(caja.saldo)}</p>${haySoc ? `<p class="sm" style="margin:.2rem 0 0">De eso, tuyo: <b>${money(Math.round(mio))}</b> · de socios: ${money(Math.round(colo - mio))}</p>` : ''}</div>
   <div class="grid2"><div class="card stat" data-a="pgo" data-v="cobrar"><span class="mut sm">Por cobrar hoy</span><b>${money(g.reduce((s, x) => s + x.c.debe, 0))}</b><span class="sm mut">${pPl(g.length, 'cliente')}</span></div><div class="card stat" data-a="go" data-v="pinf"><span class="mut sm">Recaudado hoy</span><b>${money(hoy.cap + hoy.int)}</b><span class="sm mut">${pPl(hoy.nPag, 'pago')}</span></div></div>
   ${mora ? `<div class="warn" data-a="go" data-v="pmora">⏰ ${pPl(mora, 'cliente atrasado', 'clientes atrasados')}. Toca para verlos.</div>` : ''}
-  ${sem.length ? `<div class="card"><h2>Esta semana</h2>${sem.map(d => `<div class="row sm"><div class="g">${dsem(d.k)} · ${pPl(d.n, 'cobro')}</div><b>${money(d.tot)}</b></div>`).join('')}<p class="sm mut" style="margin:.3rem 0 0">Lo que entra si todos pagan a tiempo.</p></div>` : ''}
+  ${sem.length ? `<div class="card" data-a="go" data-v="pprox"><h2>Esta semana</h2>${sem.map(d => `<div class="row sm"><div class="g">${dsem(d.k)} · ${pPl(d.n, 'cobro')}</div><b>${money(d.tot)}</b></div>`).join('')}<p class="sm mut" style="margin:.3rem 0 0">Lo que entra si todos pagan a tiempo. Toca para ver «Próximos cobros».</p></div>` : ''}
   <div class="grid">${rapTiles(true, { 'pgo|cobrar|': pPl(g.length, 'cliente'), 'go|pmora|': mora ? pPl(mora, 'atrasado') : 'Nadie en mora' })}</div></main>`;
 }
 function vPGrp(o) { const c = pGrps().find(x => x.k === o.id); if (!c) return vPMenu(); return head(c.n, 'Préstamos', true) + `<main><div class="grid">${c.it.map(pTile).join('')}</div></main>`; }
@@ -1326,6 +1330,16 @@ function vCobrar(o) {
   ${g.length ? `${pLey()}${v === 'cobrar' ? pHoyCards(g) : `<div class="card">${g.map(x => pRow(x, true, v === 'pruta')).join('')}</div>`}${v === 'pprom' ? '' : '<button class="btn w" data-a="cobrarShare">📤 Compartir la lista de hoy</button>'}` : `<div class="card"><p>${v === 'pprom' ? 'Nadie tiene promesa de pago pendiente.' : v === 'pmora' ? 'Nadie está atrasado. 🎉' : 'Hoy no hay cobros pendientes. 🎉'}</p></div>`}
   ${v === 'cobrar' && prox.length ? `<div class="card"><h2>Mañana (${prox.length}) · ${money(prox.reduce((s, x) => s + x.c.cuota, 0))}</h2>${prox.map(x => `<div class="li" style="border-left:.4rem solid ${P_COL.a[0]};padding-left:.6rem;border-radius:.3rem"><div class="g" data-a="prestSel" data-id="${x.l.id}"><b style="color:${P_COL.a[0]}">${esc(x.l.cli)}</b><span class="sm mut">${money(x.c.cuota)}</span></div></div>`).join('')}</div>` : ''}</main>`;
 }
+function vPProx() {
+  const list = pAll().filter(x => !x.c.ok && x.c.debe <= 0 && x.c.prox).map(x => ({ x, dd: ddiff(x.c.prox, dkey()) })).filter(o => o.dd >= 1 && o.dd <= pProxD).sort((a, b) => a.x.c.prox.localeCompare(b.x.c.prox) || b.x.c.cuota - a.x.c.cuota);
+  const tot = list.reduce((s, o) => s + o.x.c.cuota, 0), chips = [['Mañana', 1], ['3 días', 3], ['7 días', 7], ['15 días', 15], ['30 días', 30]];
+  return head('Próximos cobros', 'Lo que vence en los próximos días', true) + `<main><div class="tabs">${chips.map(c => `<button class="${pProxD === c[1] ? 'on' : ''}" data-a="pProxDias" data-v="${c[1]}">${c[0]}</button>`).join('')}</div>
+  <div class="grid2"><div class="card stat"><span class="mut sm">Por vencer</span><b>${list.length}</b><span class="sm mut">en ${pProxD} día${pProxD === 1 ? '' : 's'}</span></div><div class="card stat"><span class="mut sm">Suma por cobrar</span><b>${money(tot)}</b></div></div>
+  <p class="sm mut">Lo de hoy y lo atrasado está en <b>Cobrar hoy</b>. Aquí ves lo que viene, para que te adelantes.</p>
+  ${list.length ? `<div class="card">${list.map(o => { const col = o.dd <= 1 ? P_COL.a[0] : ''; return `<div class="li"${col ? ` style="border-left:.4rem solid ${col};padding-left:.6rem;border-radius:.3rem"` : ''} data-a="prestSel" data-id="${o.x.l.id}"><div class="g"><b${col ? ` style="color:${col}"` : ''}>${esc(o.x.l.cli)}</b><span class="sm mut">${o.dd <= 1 ? 'mañana' : 'en ' + o.dd + ' días'} · ${fdate(o.x.c.prox)} · falta ${money(o.x.c.pend)}</span></div><b>${money(o.x.c.cuota)}</b></div>`; }).join('')}</div>` : `<div class="card"><p>🎉 Nadie por cobrar en los próximos ${pProxD} día${pProxD === 1 ? '' : 's'}.</p></div>`}</main>`;
+}
+VIEWS.pprox = vPProx;
+AYUDA.pprox = 'Los clientes a los que toca cobrar en los próximos días, aparte de los de hoy. Cambia el rango arriba (mañana, 3, 7, 15 o 30 días). Toca un cliente para ver su préstamo.';
 function vPList(o) { const pag = o.id === 'pag', g = pAll().filter(x => x.c.ok === pag);
   return head('Préstamos', pPl(g.length, pag ? 'pagado' : 'activo'), true) + `<main>${pTabs('plist', o.id, [['', 'Activos'], ['pag', 'Pagados']])}<div class="grid2"><button class="btn p" data-a="prestNew">＋ Nuevo préstamo</button><button class="btn" data-a="prestNew" data-m="sim">🧮 Simulador</button></div>${g.length ? `${pag ? '' : pLey()}<input class="q" placeholder="Buscar cliente…"><div class="card">${g.map(x => `<div data-n="${esc(norm(x.l.cli))}">${pRow(x)}</div>`).join('')}</div>` : `<div class="card"><p class="mut">${pag ? 'Todavía no hay préstamos pagados.' : 'No hay préstamos activos.'}</p></div>`}</main>`; }
 function vPClis(o) { const f = o.id, cobs = [...new Set(S.prest.map(l => (l.resp || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b));
@@ -1344,7 +1358,7 @@ function vPrestamo(o) {
   const c = pCalc(l), r = (a, b) => `<div class="row" style="margin:.25rem 0"><span class="mut">${a}</span><b>${b}</b></div>`, x = (S.pcli || {})[norm(l.cli)] || {}, pc = c.total ? Math.min(100, Math.round((c.cap + c.int) / c.total * 100)) : 0;
   return head(l.cli, l.neg || 'Préstamo del ' + fdate(dkey(l.ts)), true) + `<main><div class="card hero"><h2>${c.ok ? 'Pagado ✓' : 'Le falta'}</h2><div class="big">${money(c.pend)}</div>${c.debe > 0 ? `<p class="sm" style="margin:.3rem 0 0">Hoy debe pagar <b>${money(c.debe)}</b>${c.atraso > 0 ? ` · ${pPl(c.atraso, 'día')} de atraso` : ''}</p>` : c.prox ? `<p class="sm" style="margin:.3rem 0 0">Próximo pago: ${fdate(c.prox)} · ${money(c.cuota)}</p>` : ''}<p class="sm" style="margin:.3rem 0 0">Lleva pagado el ${pc}%</p></div>
   ${c.ok ? `<button class="btn w p" data-a="prestPaz" data-id="${l.id}">🧾 Paz y salvo</button>` : `<button class="btn w p" data-a="prestPay" data-id="${l.id}">💵 Registrar pago</button><div class="grid2"><button class="btn" data-a="pVis" data-id="${l.id}">✋ No pagó</button><button class="btn" data-a="pRenAsk" data-id="${l.id}">🔄 Renovar</button></div>`}${l.tel && !c.ok ? `<button class="btn w" data-a="prestWa" data-id="${l.id}">📲 Recordar por WhatsApp</button>` : ''}<button class="btn w" data-a="prestEstado" data-id="${l.id}">📤 Enviar estado de cuenta</button>
-  <div class="card"><h2>El préstamo</h2>${r('Prestado', money(l.m))}${r('Interés', l.pct + '% ' + (l.modo === 'saldo' || l.modo === 'abono' ? 'cada ' + CADA_D[l.cada] + ' sobre lo que falta' : 'sobre lo prestado'))}${r('Plazo', pPl(l.n, 'cuota') + ' · ' + P_VEZ[l.cada] + (l.sd ? ' · sin domingos' : ''))}${(() => { const ap = apoOf(l), multi = ap.length > 1 || (ap[0] && ap[0].n); let out = ''; if (multi) out += r('Dueños del dinero', ap.map(a => (a.n ? esc(a.n) : 'Tú') + ' ' + money(a.m)).join(' · ')); else if (l.soc && socs().length) out += r('La plata es de', esc(socN(l.soc))); if (l.resp) out += r('Quién cobra', '🧍 ' + esc(l.resp)); return out; })()}${r('Fecha', fdate(dkey(l.ts)))}${r('Termina', fdate(c.fin))}${l.tel ? r('Teléfono', esc(l.tel)) : ''}${l.doc ? r('Cédula', esc(l.doc)) : ''}${x.dir ? r('Dirección', esc(x.dir)) : ''}${l.nota ? r('Nota', esc(l.nota)) : ''}${x.dir ? `<button class="btn w" data-a="mapDir" data-q="${esc(x.dir)}">📍 Abrir en el mapa</button>` : ''}<button class="btn w" data-a="pCliSel" data-id="${esc(norm(l.cli))}">👤 Ver ficha del cliente</button></div>
+  <div class="card"><h2>El préstamo</h2>${r('Prestado', money(l.m))}${r('Interés', l.pct + '% ' + (l.modo === 'saldo' || l.modo === 'abono' ? 'cada ' + CADA_D[l.cada] + ' sobre lo que falta' : 'sobre lo prestado'))}${r('Plazo', pPl(l.n, 'cuota') + ' · ' + P_VEZ[l.cada] + (l.sd ? ' · sin domingos' : ''))}${(() => { const ap = apoOf(l), multi = ap.length > 1 || (ap[0] && ap[0].n); let out = ''; if (multi) out += r('Dueños del dinero', ap.map(a => (a.n ? esc(a.n) : 'Tú') + ' ' + money(a.m)).join(' · ')); else if (l.soc && socs().length) out += r('La plata es de', esc(socN(l.soc))); if (l.resp) out += r('Quién cobra', '🧍 ' + esc(l.resp)); return out; })()}${r('Fecha', fdate(dkey(l.ts)))}${r('Termina', fdate(c.fin))}${l.tel ? r('Teléfono', esc(l.tel)) : ''}${l.doc ? r('Cédula', esc(l.doc)) : ''}${x.dir ? r('Dirección', esc(x.dir)) : ''}${l.nota ? r('Nota', esc(l.nota)) : ''}${x.dir ? `<button class="btn w" data-a="mapDir" data-q="${esc(x.dir)}">📍 Abrir en el mapa</button>` : ''}<button class="btn w" data-a="prestEdit" data-id="${l.id}">✏️ Editar préstamo (fecha, monto, interés)</button><button class="btn w" data-a="pCliSel" data-id="${esc(norm(l.cli))}">👤 Ver ficha del cliente</button></div>
   ${l.modo === 'abono' && !c.ok ? pNextCard(l, c) : ''}<div class="card"><h2>Cómo va</h2>${r('Abonado a capital', money(c.cap))}${r('Abonado a intereses', money(c.int))}${r('Falta de capital', money(c.capPend))}${r(l.modo === 'saldo' || l.modo === 'abono' ? 'Intereses pendientes' : 'Falta de intereses', money(c.intPend))}</div>
   <div class="card"><h2>Pagos</h2>${(l.pagos || []).length ? l.pagos.slice().reverse().map(p => `<div class="li"><div class="g"><b>${money((p.cap || 0) + (p.int || 0))}${p.ren ? ' · renovación' : ''}</b><span class="sm mut">${fdate(dkey(p.ts))} · capital ${money(p.cap || 0)} · intereses ${money(p.int || 0)}</span></div><button class="btn" data-a="prestRecibo" data-id="${l.id}" data-p="${p.id}">🧾</button><button class="btn d" data-a="prestPagoDel" data-id="${l.id}" data-p="${p.id}">✕</button></div>`).join('') : '<p class="mut sm">Todavía no ha pagado nada.</p>'}</div>
   ${(l.vis || []).length ? `<div class="card"><h2>Visitas sin pago</h2>${l.vis.slice().reverse().slice(0, 15).map(v => `<div class="li"><div class="g"><b>${P_VIS[v.r]}${v.f ? ' el ' + fdate(v.f) : ''}</b><span class="sm mut">${fdate(dkey(v.ts))}${v.n ? ' · ' + esc(v.n) : ''}</span></div></div>`).join('')}</div>` : ''}
@@ -1389,6 +1403,7 @@ Object.assign(A, {
   prestSel: d => go('prestamo', { id: d.id }),
   pCliSel: d => go('pcli', { id: d.id }),
   pPer: d => { pPer = d.v; render(); },
+  pProxDias: d => { pProxD = +d.v || 7; render(); },
   prestNew: d => { const f = pCfg(), c = d && d.id && d.id !== 'sim' ? pClis().find(x => x.k === d.id) : null, sim = d && d.m === 'sim';
     sheet(`<h3>${sim ? 'Simulador de cuota' : d && d.m === 'cli' ? 'Cliente nuevo' : 'Nuevo préstamo'}</h3>${sim ? '' : `<label for="pn">Cliente</label><input id="pn" list="pnl" value="${esc(c ? c.n : '')}"><datalist id="pnl">${pClis().map(x => `<option value="${esc(x.n)}">`).join('')}</datalist>${fld('Teléfono (WhatsApp)', 'pt', c ? c.tel : '', 'inputmode="tel"')}${fld('Negocio del cliente (opcional)', 'pg', c ? c.neg : '')}${fld('Cédula (opcional)', 'pd', c ? c.doc : '', 'inputmode="numeric"')}${fld('Dirección (opcional)', 'pdi', c ? c.x.dir || '' : '')}${fld('Fiador o referencia (opcional)', 'prf', c ? c.x.ref || '' : '')}${socs().length ? `<label for="ps">¿De quién es la plata?</label><select id="ps"><option value="">Plata propia</option>${socs().map(z => `<option value="${z.id}">${esc(z.n)} · disponible ${money(sCalc(z).disp)}</option>`).join('')}</select>` : ''}`}${fld('¿Cuánto le prestas?', 'pm', '', 'inputmode="numeric"')}${fld('Interés %', 'pp', f.pct, 'inputmode="decimal"')}
     <label>¿Cómo se cobra el interés?</label><select id="po">${Object.entries(P_MODO).map(m => `<option value="${m[0]}">${m[1]}</option>`).join('')}</select>${fld('Plazo: número de cuotas', 'pq', f.n, 'inputmode="numeric"')}
@@ -1401,16 +1416,20 @@ Object.assign(A, {
     S.prest.push(l); const c = pCalc(l); V.stack.push({ v: 'prestamo', id: l.id }); done(l.modo === 'abono' ? `Anotado. Primera cuota de ${money(c.cuota)}` : l.modo === 'saldo' ? `Anotado. Interés de ${money(c.cuota)} cada ${CADA_D[l.cada]}` : `Anotado. ${pPl(l.n, 'cuota')} de ${money(c.cuota)}. Total ${money(c.total)}`); },
   prestPay: d => { const l = byId(S.prest, d.id), c = pCalc(l); let int, cap;
     if (l.modo === 'abono') { cap = c.debe > 0 ? c.sCap : c.qCap; int = c.debe > 0 ? c.intPend : c.qInt; } else if (l.modo === 'saldo') { int = c.intPend || c.cuota; cap = c.sCap; } else { const x = Math.min(c.pend, c.debe || c.cuota); int = Math.min(c.intPend, Math.round(x * c.intTot / c.total)); cap = x - int; }
-    sheet(`<h3>Pago de ${esc(l.cli)}</h3><p class="sm mut">${c.debe > 0 ? 'Hoy debe ' + money(c.debe) : 'Cuota: ' + money(c.cuota)} · le falta ${money(c.pend)} (capital ${money(c.capPend)})</p>${fld('Abono a capital', 'pc', cap || '', 'inputmode="numeric"')}${fld('Abono a intereses', 'pi', int || '', 'inputmode="numeric"')}${fld('Fecha', 'pfe', dkey(), 'type="date"')}${l.modo === 'abono' ? `<div id="pnx" class="card" hidden></div><button class="btn w" data-a="prestNext" data-id="${l.id}">🧮 Ver cómo queda la siguiente cuota</button>` : ''}<button class="btn w p" data-a="prestPayOk" data-id="${l.id}">Guardar pago</button>${l.modo === 'saldo' ? '' : `<button class="btn w" data-a="prestPayAll" data-id="${l.id}">Paga todo: ${money(c.pend)}</button>`}`); },
+    sheet(`<h3>Pago de ${esc(l.cli)}</h3><p class="sm mut">${c.debe > 0 ? 'Hoy debe ' + money(c.debe) : 'Cuota: ' + money(c.cuota)} · le falta ${money(c.pend)} (capital ${money(c.capPend)})</p>${fld('Abono a capital', 'pc', cap || '', 'inputmode="numeric"')}${fld('Abono a intereses', 'pi', int || '', 'inputmode="numeric"')}${fld('Fecha', 'pfe', dkey(), 'type="date"')}<div id="pnx" class="card" hidden></div><button class="btn w" data-a="prestNext" data-id="${l.id}">🧮 Ver próxima cuota y saldo</button><button class="btn w p" data-a="prestPayOk" data-id="${l.id}">Guardar pago</button>${l.modo === 'saldo' ? '' : `<button class="btn w" data-a="prestPayAll" data-id="${l.id}">Paga todo: ${money(c.pend)}</button>`}<button class="btn w" data-a="prestSaldar" data-id="${l.id}">✅ Dar por saldada (sin mover dinero)</button>`); },
   prestNext: d => { const l = byId(S.prest, d.id), k = val('pfe') || dkey(), cap = num(val('pc')), int = num(val('pi')), c = pCalc(Object.assign({}, l, { pagos: (l.pagos || []).concat([{ ts: Date.parse(k + 'T12:00'), cap, int }]) }), k), e = document.getElementById('pnx'); e.hidden = false;
-    e.innerHTML = c.ok ? '<b>Con este pago queda a paz y salvo.</b>' : `<b>Siguiente cuota: ${money(c.cuota)}</b><p class="sm mut" style="margin:.2rem 0 0">Para el ${fdate(c.prox)}: capital ${money(c.qCap)} + interés ${money(c.qInt)} (${l.pct}% de los ${money(c.capPend)} que le quedan de capital).${c.debe > 0 ? ' Aún queda debiendo ' + money(c.debe) + ' de cuotas pasadas.' : ''}</p>`; },
+    e.innerHTML = c.ok ? '<b>Con este pago queda a paz y salvo.</b>' : `<b>${c.prox ? 'Próxima cuota: ' + money(c.cuota) : 'Queda debiendo: ' + money(c.pend)}</b><p class="sm mut" style="margin:.2rem 0 0">${c.prox ? 'Para el ' + fdate(c.prox) + (l.modo === 'abono' ? `: capital ${money(c.qCap)} + interés ${money(c.qInt)} (${l.pct}% de los ${money(c.capPend)} que le quedan)` : '') + '. ' : ''}Le queda debiendo <b>${money(c.pend)}</b> (capital ${money(c.capPend)}).${c.debe > 0 ? ' Trae ' + money(c.debe) + ' de cuotas pasadas.' : ''}</p>`; },
   prestPayAll: d => { const c = pCalc(byId(S.prest, d.id)); document.getElementById('pc').value = c.capPend; document.getElementById('pi').value = c.intPend; },
+  prestSaldar: d => { const l = byId(S.prest, d.id), c = pCalc(l); sheet(`<h3>¿Dar por saldada la cuenta de ${esc(l.cli)}?</h3><p class="sm mut">Le falta ${money(c.pend)}. Esto cierra el préstamo y lo saca de cobros, <b>sin registrar dinero en la caja</b>. Úsalo solo si ya te pagó por fuera o decides no cobrarle. Queda el historial.</p><button class="btn w p" data-a="prestSaldarOk" data-id="${l.id}">Sí, dar por saldada</button><button class="btn w" data-a="closeSheet">No</button>`); },
+  prestSaldarOk: d => { const l = byId(S.prest, d.id); l.saldada = true; l.saldadaTs = Date.now(); done('Cuenta dada por saldada'); },
   prestPayOk: d => { const l = byId(S.prest, d.id), c = pCalc(l), cap = Math.min(num(val('pc')), c.capPend), int = num(val('pi')); if (!cap && !int) return toast('Escribe cuánto pagó');
     const k = val('pfe') || dkey(); l.pagos.push({ id: uid(), ts: k === dkey() ? Date.now() : Date.parse(k + 'T12:00'), cap, int }); l.pagos.sort((a, b) => a.ts - b.ts);
     const ok = pCalc(l).ok; if (ok && cur().v !== 'prestamo') V.stack.push({ v: 'prestamo', id: l.id }); done(ok ? '¡Préstamo pagado! 🎉 Ya puedes darle el paz y salvo' : 'Pago guardado'); },
   prestPagoDel: d => { const l = byId(S.prest, d.id); l.pagos = l.pagos.filter(p => p.id !== d.p); done('Pago borrado'); },
   prestDelAsk: d => { const l = byId(S.prest, d.id); sheet(`<h3>¿Borrar el préstamo de ${esc(l.cli)}?</h3><p class="sm mut">Se borran también sus pagos. No se puede deshacer.</p><button class="btn w d" data-a="prestDel" data-id="${l.id}">Sí, borrar</button><button class="btn w" data-a="closeSheet">No</button>`); },
   prestDel: d => { S.prest = S.prest.filter(x => x.id !== d.id); V.stack = V.stack.filter(x => !(x.v === 'prestamo' && x.id === d.id)); done('Préstamo borrado'); },
+  prestEdit: d => { const l = byId(S.prest, d.id); if (!l) return; sheet(`<h3>Editar préstamo de ${esc(l.cli)}</h3>${fld('Fecha del préstamo', 'ef', dkey(l.ts), 'type="date"')}${fld('¿Cuánto le prestaste?', 'em', l.m, 'inputmode="numeric"')}${fld('Interés %', 'ep', l.pct, 'inputmode="decimal"')}<label>¿Cómo se cobra el interés?</label><select id="eo">${Object.entries(P_MODO).map(m => `<option value="${m[0]}"${l.modo === m[0] ? ' selected' : ''}>${m[1]}</option>`).join('')}</select>${fld('Plazo: número de cuotas', 'eq', l.n, 'inputmode="numeric"')}<label>Paga cada</label><select id="ek">${Object.entries(CADA_D).map(x => `<option value="${x[0]}"${l.cada === x[0] ? ' selected' : ''}>${x[1]}</option>`).join('')}</select>${fld('Teléfono (WhatsApp)', 'ete', l.tel || '', 'inputmode="tel"')}${fld('Cédula', 'ede', l.doc || '', 'inputmode="numeric"')}${fld('Negocio del cliente', 'ege', l.neg || '')}${fld('Nota', 'ene', l.nota || '')}<p class="sm mut">Cambiar la fecha o el interés recalcula las cuotas y el atraso. Los pagos ya registrados se conservan.</p><button class="btn w p" data-a="prestEditOk" data-id="${l.id}">Guardar cambios</button>`); },
+  prestEditOk: d => { const l = byId(S.prest, d.id), m = num(val('em')), k = val('ef') || dkey(l.ts); if (!m) return toast('Escribe cuánto le prestaste'); Object.assign(l, { m, pct: parseFloat(val('ep').replace(',', '.')) || 0, n: num(val('eq')) || 1, modo: val('eo') || l.modo, cada: val('ek') || l.cada, ts: Date.parse(k + 'T12:00'), tel: val('ete'), doc: val('ede'), neg: val('ege'), nota: val('ene') }); done('Préstamo actualizado'); },
   prestWa: d => { const l = byId(S.prest, d.id), n = pWaNum(l.tel); if (!n) return toast('Guarda primero el teléfono'); const u = 'https://wa.me/' + n + '?text=' + encodeURIComponent(pMsg(l, pCalc(l))); NB ? NB.open(u) : toast(u); },
   prestEstado: d => { const l = byId(S.prest, d.id); if (!l) return; const t = pEstadoTxt(l); NB ? NB.share(t) : toast(t); },
   mapDir: d => { const q = (d.q || '').trim(); if (!q) return toast('Sin dirección'); const u = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q); NB ? NB.open(u) : toast(u); },
@@ -1445,10 +1464,10 @@ const XT = {
   ventas: { n: 'Ventas', f: ['fecha', 'total', 'nombre', 'medio'], req: ['fecha', 'total'] },
   gastos: { n: 'Gastos', f: ['fecha', 'nombre', 'total', 'cat'], req: ['nombre', 'total'] },
   fiados: { n: 'Me deben: clientes y préstamos que hice', f: ['nombre', 'debe', 'tel'], req: ['nombre'] },
-  prest: { n: 'Préstamos que hice (con interés y cuotas)', f: ['nombre', 'tel', 'prestado', 'interes', 'plazo', 'cada', 'fecha', 'abonado', 'propietario', 'obs'], req: ['nombre', 'prestado'] },
+  prest: { n: 'Préstamos que hice (con interés y cuotas)', f: ['nombre', 'tel', 'prestado', 'interes', 'plazo', 'cada', 'fecha', 'cobroini', 'fin', 'abonado', 'propietario', 'obs'], req: ['nombre', 'prestado'] },
   deudas: { n: 'Lo que debo: préstamos y créditos', f: ['nombre', 'prestado', 'apagar', 'saldo', 'cuota', 'cada', 'fecha'], req: ['nombre'] }
 };
-const XF = { cod: 'Código de barras', nombre: 'Nombre o descripción', precio: 'Precio de venta', costo: 'Costo', cat: 'Grupo o categoría', cant: 'Cantidad que hay', unidad: 'Unidad', min: 'Mínimo', fecha: 'Fecha', total: 'Valor', medio: 'Forma de pago', debe: 'Cuánto debe', tel: 'Teléfono', prestado: 'Valor prestado', interes: 'Interés %', plazo: 'Número de cuotas', abonado: 'Lo que ya pagó', apagar: 'Total a pagar (con intereses)', saldo: 'Lo que falta por pagar', cuota: 'Valor de la cuota', cada: 'Cada cuánto pago', propietario: 'Dueño del dinero', obs: 'Observaciones / reparto' };
+const XF = { cod: 'Código de barras', nombre: 'Nombre o descripción', precio: 'Precio de venta', costo: 'Costo', cat: 'Grupo o categoría', cant: 'Cantidad que hay', unidad: 'Unidad', min: 'Mínimo', fecha: 'Fecha', cobroini: 'Fecha de cobro inicial', fin: 'Fecha definitiva de pago', total: 'Valor', medio: 'Forma de pago', debe: 'Cuánto debe', tel: 'Teléfono', prestado: 'Valor prestado', interes: 'Interés %', plazo: 'Número de cuotas', abonado: 'Lo que ya pagó', apagar: 'Total a pagar (con intereses)', saldo: 'Lo que falta por pagar', cuota: 'Valor de la cuota', cada: 'Cada cuánto pago', propietario: 'Dueño del dinero', obs: 'Observaciones / reparto' };
 const XS = {
   prestado: ['monto prestado', 'valor prestado', 'prestado', 'capital', 'prestamo', 'monto', 'valor'],
   interes: ['interes', 'tasa', 'porcentaje', '%'],
@@ -1466,7 +1485,9 @@ const XS = {
   cant: ['cantidad', 'stock', 'existencias', 'existencia', 'inventario', 'saldo', 'cant', 'unidades', 'disponible'],
   unidad: ['unidad de medida', 'unidad', 'medida', 'und', 'presentacion'],
   min: ['stock minimo', 'minimo', 'min'],
-  fecha: ['fecha', 'dia'],
+  fecha: ['fecha prestamo', 'fecha de prestamo', 'desembolso', 'fecha', 'dia'],
+  cobroini: ['fecha cobro inicial', 'cobro inicial', 'inicio de cobro', 'primer cobro', 'primera cuota'],
+  fin: ['fecha definitiva de pago', 'fecha definitiva', 'definitiva', 'fecha final', 'fecha limite', 'vencimiento'],
   total: ['total', 'valor total', 'valor', 'monto', 'importe', 'venta', 'ventas', 'precio', 'gasto'],
   medio: ['forma de pago', 'medio de pago', 'metodo de pago', 'pago', 'medio'],
   debe: ['debe', 'saldo', 'deuda', 'fiado', 'pendiente', 'cartera', 'valor', 'total'],
@@ -1677,10 +1698,19 @@ const pMiCap = l => { const t = l.m || 1, mio = apoOf(l).filter(a => esMio(a.n))
 const xhas = (heads, f) => XS[f].some(s => heads.some(h => h === s || h.includes(s)));
 function xGuessTipo(name, heads) {
   const n = norm(name);
+  // Hojas que NO son datos (eran mecánica del Excel): configuración, instrucciones, resumen, capital
+  // consolidado, calendario, guía, portada. Se marcan "no importar" para no sumarlas por error (eso
+  // inflaba el total a decenas de millones que no existen).
+  if (/^(config|instrucc|resumen|calendario|capital|guia|ayuda|portada|inicio|leeme|total)/.test(n)) return '';
   if (/invent|insumo|bodega|stock|existenc/.test(n)) return 'insumos'; if (/gasto|egreso|compra/.test(n)) return 'gastos'; if (/(^| )(venta|diario|ingreso)/.test(n)) return 'ventas';
   const acre = heads.some(h => /acreedor|prestamista|entidad|banco|a quien/.test(h)), cli = heads.some(h => /cliente|deudor/.test(h));
   if (acre && !cli) return 'deudas'; if (/prestamo|gota|debo|obligac|acreed/.test(n)) return cli ? 'prest' : 'deudas';
-  if (cli && heads.some(h => /interes|tasa|porcentaje/.test(h))) return 'prest';
+  // Libro de préstamos REAL: columna "Cliente" por fila + capital por préstamo + (cuotas | dueño del
+  // dinero | fecha). Una hoja-resumen (tiene "Capital prestado"/"Total a recuperar" pero sin filas por
+  // cliente, p. ej. con "Clientes activos") NO cumple y no se confunde con préstamos.
+  const cliReal = heads.some(h => h === 'cliente' || /^cliente[^a-z]/.test(h) || h === 'deudor');
+  if (cliReal && xhas(heads, 'prestado') && (heads.some(h => /cuota/.test(h)) || heads.some(h => /propietario del dinero|dueno del dinero/.test(h)) || heads.some(h => /fecha/.test(h)))) return 'prest';
+  if (cliReal && heads.some(h => /interes|tasa|porcentaje/.test(h))) return 'prest';
   if (/client|fiad|carter|deud|credit/.test(n)) return 'fiados'; if (/carta|menu|product|precio|lista/.test(n)) return 'carta';
   const fecha = xhas(heads, 'fecha');
   if (fecha && xhas(heads, 'total')) return heads.some(h => /concepto|gasto|egreso|proveedor/.test(h)) ? 'gastos' : 'ventas';
@@ -1742,8 +1772,8 @@ function vExcel() {
   ${xl.sheets.some(s => s.tipo === 'prest') ? `<div class="card"><h2>¿Cuál es tu dinero?</h2><p class="sm mut" style="margin:.2rem 0 .4rem">Para no contar como de un socio lo que es tuyo. Escribe tu nombre tal como sale en el Excel (y otros nombres que signifiquen «tú»), separados por coma.</p><input data-ch="xlYo" value="${esc(xl.yo || '')}" placeholder="Ej.: Familia Oliveros Márquez, Abraham"></div>` : ''}
   ${xl.socs && xl.socs.length ? `<div class="card"><h2>👥 Confirma tus socios</h2><p class="sm mut" style="margin:.2rem 0 .4rem">Estos son los dueños del dinero que encontré. Si un mismo socio está escrito de varias formas (Ana, Ana K, Ana Karina), ponle el <b>mismo nombre</b> a todos y la app los junta en uno solo. Si alguno eres tú, déjalo vacío.</p>${xl.socs.map((o, i) => `<div class="row" style="margin-bottom:.3rem"><div class="g sm">${esc(o.raw)}</div><input style="width:55%" data-ch="xlSoc" data-i="${i}" value="${esc(o.final)}" placeholder="Es mío (vacío)"></div>`).join('')}</div>` : ''}
   ${xl.sheets.map((s, i) => `<div class="card"><h2>Hoja «${esc(s.n)}» · ${s.data.length} filas</h2><label>¿Qué contiene?</label><select data-ch="xlTipo" data-i="${i}"><option value="">— No importar esta hoja —</option>${Object.entries(XT).map(t => `<option value="${t[0]}"${s.tipo === t[0] ? ' selected' : ''}>${t[1].n}</option>`).join('')}</select>
-   ${XT[s.tipo] ? `<label>¿Qué columna es cada dato?</label>${XT[s.tipo].f.map(f => sel(i, f, s)).join('')}${xExtraHtml(s, i)}
-   ${xokSheet(s) ? `<p class="sm mut" style="margin:.5rem 0 .2rem">Así quedarían las primeras filas:</p>${s.data.slice(0, 3).map(r => `<div class="li sm"><div class="g">${XT[s.tipo].f.filter(f => s.map[f] >= 0).map(f => { const v = xcell(r, s.map[f]); return esc(f === 'fecha' ? (xdate(v) ? fdate(dkey(xdate(v))) : '¿fecha?') : ['precio', 'costo', 'total', 'debe', 'prestado', 'apagar', 'saldo', 'cuota'].includes(f) ? money(xnum(v)) : String(v)); }).join(' · ')}</div></div>`).join('')}` : '<p class="sm bad">Falta indicar una columna obligatoria (*).</p>'}` : ''}</div>`).join('')}
+   ${XT[s.tipo] ? ((xokSheet(s) && !s.adv) ? `<div class="li"><span style="font-size:1.4rem">✅</span><div class="g"><b>Lo reconocí: ${esc(XT[s.tipo].n)}</b><span class="sm mut">${s.tipo === 'prest' && s.map.prestado >= 0 ? pPl(s.data.filter(r => String(xcell(r, s.map.nombre)).trim()).length, 'préstamo') + ' · capital ' + money(s.data.reduce((t, r) => t + Math.round(xnum(xcell(r, s.map.prestado))), 0)) : 'Listo para importar'}</span></div></div>${s.data.slice(0, 3).map(r => `<div class="li sm"><div class="g">${XT[s.tipo].f.filter(f => s.map[f] >= 0).map(f => { const v = xcell(r, s.map[f]); return esc(['fecha', 'cobroini', 'fin'].includes(f) ? (xdate(v) ? fdate(dkey(xdate(v))) : '¿fecha?') : ['precio', 'costo', 'total', 'debe', 'prestado', 'apagar', 'saldo', 'cuota'].includes(f) ? money(xnum(v)) : String(v)); }).join(' · ')}</div></div>`).join('')}${xExtraHtml(s, i)}<button class="btn s" data-a="xlAdv" data-i="${i}" style="margin-top:.5rem">⚙️ Revisar o cambiar columnas</button>` : `<label>¿Qué columna es cada dato?</label>${XT[s.tipo].f.map(f => sel(i, f, s)).join('')}${xExtraHtml(s, i)}
+   ${xokSheet(s) ? `<p class="sm mut" style="margin:.5rem 0 .2rem">Así quedarían las primeras filas:</p>${s.data.slice(0, 3).map(r => `<div class="li sm"><div class="g">${XT[s.tipo].f.filter(f => s.map[f] >= 0).map(f => { const v = xcell(r, s.map[f]); return esc(['fecha', 'cobroini', 'fin'].includes(f) ? (xdate(v) ? fdate(dkey(xdate(v))) : '¿fecha?') : ['precio', 'costo', 'total', 'debe', 'prestado', 'apagar', 'saldo', 'cuota'].includes(f) ? money(xnum(v)) : String(v)); }).join(' · ')}</div></div>`).join('')}<button class="btn s p" data-a="xlAdvOk" data-i="${i}" style="margin-top:.5rem">✓ Está bien, ocultar columnas</button>` : '<p class="sm bad">Falta indicar una columna obligatoria (*).</p>'}`) : ''}</div>`).join('')}
   <button class="btn w p" data-a="xlImport"${xl.sheets.some(xokSheet) ? '' : ' disabled style="opacity:.4"'}>Importar</button><button class="btn w" data-a="xlCancel">Cancelar</button>`
   : `${inbCard()}<div class="card"><p>Si ya llevas tu negocio en Excel, tráelo aquí. La app lee el archivo y acomoda sola:</p><div class="li"><span>📋</span><div class="g">La carta con precios y costos</div></div><div class="li"><span>🥫</span><div class="g">Los insumos o inventario</div></div><div class="li"><span>💵</span><div class="g">Las ventas y los gastos por fecha</div></div><div class="li"><span>🤝</span><div class="g">Los clientes que te deben y lo que prestaste</div></div><div class="li"><span>🏦</span><div class="g">Tus préstamos y deudas, con cuotas</div></div>
    <p class="sm mut">Sirven archivos .xlsx y CSV. La primera fila de cada hoja debe tener los títulos (Producto, Precio, Fecha…). Tu archivo no se modifica.</p><button class="btn w p" data-a="xlPick">Elegir archivo</button><input type="file" id="xlf" accept=".xlsx,.xlsm,.xls,.csv,.txt,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,application/octet-stream,*/*" hidden></div>
@@ -1832,10 +1862,18 @@ Object.assign(A, {
     setTimeout(async () => { try { const clear = _decryptAgile(_encPend.buf, pw); const nm = _encPend.name; _encPend = null; closeSheet(); await xPrep(await readXlsx(clear), nm); }
       catch (e) { xlPwAsk(e && e.message === 'PASSWORD' ? 'Esa contraseña no es. Inténtalo de nuevo.' : 'No pude abrir este archivo. ¿Seguro es un Excel con contraseña?'); } }, 30); },
   xlCancel: () => { xl = null; xlInb = ''; _encPend = null; render(); },
+  xlAdv: d => { const wy = window.scrollY; xl.sheets[+d.i].adv = 1; render(); window.scrollTo(0, wy); },
+  xlAdvOk: d => { const wy = window.scrollY; xl.sheets[+d.i].adv = 0; render(); window.scrollTo(0, wy); },
   xlImport: () => {
     const id = uid(), k = { carta: 0, insumos: 0, ventas: 0, gastos: 0, fiados: 0, deudas: 0, prest: 0 }, act = { carta: 0, insumos: 0 };
     if (xl.yo != null) S.pYo = [...new Set((S.pYo || []).concat(String(xl.yo).split(',').map(s => s.trim()).filter(Boolean)))];
     xlRen = {}; (xl.socs || []).forEach(o => { if (o && o.raw) xlRen[norm(o.raw)] = String(o.final || '').trim(); });
+    // De-dup de préstamos: reimportar el mismo "Control de Cobros" no debe duplicar. Firma por
+    // cliente+capital+fecha+cuotas. Primero colapsa las copias ya existentes (deja la que tenga más
+    // pagos registrados) y luego no vuelve a agregar una firma que ya exista.
+    const pSig = l => [norm(l.cli || ''), Math.round(l.m || 0), dkey(l.ts), l.n || 0].join('|');
+    { const best = {}; for (const l of S.prest) { const s = pSig(l); if (!best[s] || (l.pagos || []).length > (best[s].pagos || []).length) best[s] = l; } S.prest = S.prest.filter(l => best[pSig(l)] === l); }
+    const prestSigs = new Set(S.prest.map(pSig));
     for (const s of xl.sheets.filter(xokSheet)) for (const r of s.data) {
       const g = f => xcell(r, s.map[f]), n = String(g('nombre')).trim(), xo = xExtra(s, r);
       if (s.tipo === 'carta') { const p = Math.round(xnum(g('precio'))); if (!n || p <= 0) continue; const e = S.productos.find(x => norm(x.n) === norm(n)), c = Math.round(xnum(g('costo'))), cat = String(g('cat')).trim();
@@ -1849,7 +1887,8 @@ Object.assign(A, {
       else if (s.tipo === 'prest') { const m = Math.round(xnum(g('prestado'))); if (!n || m <= 0) continue; const cd = norm(g('cada')).replace(/mens\w*/, 'mes'), ck = Object.keys(CADA_D).find(c => cd && cd.includes(norm(CADA_D[c]))) || 'dia';
         const sp = pSplitCli(n), prop = s.map.propietario >= 0 ? g('propietario') : '', obs = s.map.obs >= 0 ? g('obs') : ''; let pct = xnum(g('interes')); if (pct > 0 && pct <= 1) pct = pct * 100;
         const apo = pParseApo(m, prop, obs);
-        const l = { id: uid(), ts: xdate(g('fecha')) || Date.parse(dkey() + 'T12:00'), cli: sp.cli, resp: sp.resp, tel: String(g('tel')).replace(/\D/g, ''), neg: '', doc: '', m, pct, modo: 'fijo', n: Math.round(xnum(g('plazo'))) || 1, cada: ck, nota: obs && String(obs).trim() ? String(obs).trim().slice(0, 200) : '', apo, pagos: [], vis: [], ord: S.prest.length, imp: id };
+        const l = { id: uid(), ts: (s.map.cobroini >= 0 && xdate(g('cobroini'))) || xdate(g('fecha')) || Date.parse(dkey() + 'T12:00'), cli: sp.cli, resp: sp.resp, tel: String(g('tel')).replace(/\D/g, ''), neg: '', doc: '', m, pct, modo: 'fijo', n: Math.round(xnum(g('plazo'))) || 1, cada: ck, nota: obs && String(obs).trim() ? String(obs).trim().slice(0, 200) : '', apo, pagos: [], vis: [], ord: S.prest.length, imp: id };
+        const psg = pSig(l); if (prestSigs.has(psg)) continue; prestSigs.add(psg);
         apo.forEach(a => { if (a.n && !socs().some(z => norm(z.n) === norm(a.n))) socs().push({ id: uid(), n: a.n, tel: '', rep: 100, cada: '', nota: 'Importado', imp: id }); });
         const ab = Math.round(xnum(g('abonado'))); if (ab > 0) { const c = pCalc(l), it = Math.min(c.intTot, Math.round(ab * c.intTot / c.total)); l.pagos.push({ id: uid(), ts: l.ts, cap: Math.min(m, ab - it), int: it, imp: 1 }); }
         if (xo) l.x = xo; S.prest.push(l); k.prest++; }
@@ -2680,7 +2719,15 @@ document.addEventListener('input', e => { if (!RV || (e.target.id !== 'rvc' && e
    La edición Cliente revisa al abrir si hay una versión nueva en GitHub. Nunca se envían datos:
    solo se descarga la app y se verifica su firma (SHA-256 + misma clave) antes de instalar. */
 A.chkupd = () => { if (NB && NB.checkUpdate) { window.__updManual = true; toast('Buscando actualización…'); NB.checkUpdate(); } };
-A.doupd = () => { const u = window.__fUpd; if (u && NB && NB.doUpdate) { toast('Descargando actualización…'); NB.doUpdate(u.url || '', u.sha256 || ''); } };
+A.doupd = () => { const u = window.__fUpd; if (u && NB && NB.doUpdate) { updProg(0, 'Descargando actualización…'); NB.doUpdate(u.url || '', u.sha256 || ''); } };
+// Barra de progreso de la actualización, fija abajo; no se cierra sola hasta terminar.
+function updProg(pct, label) {
+  let b = document.getElementById('updprog');
+  if (!b) { b = document.createElement('div'); b.id = 'updprog'; b.className = 'card'; b.style.cssText = 'position:fixed;left:.6rem;right:.6rem;bottom:.6rem;z-index:9999;margin:0;box-shadow:0 -2px 18px rgba(0,0,0,.45)'; document.body.appendChild(b); }
+  const known = typeof pct === 'number' && pct >= 0;
+  b.innerHTML = `<h2 style="margin:0 0 .5rem">${esc(label)}</h2><div class="bar"${known ? '' : ' style="opacity:.6"'}><i style="width:${known ? pct : 100}%"></i></div>${known ? `<div class="sm mut" style="text-align:right;margin-top:.35rem">${pct}%</div>` : ''}`;
+}
+function updClose() { const b = document.getElementById('updprog'); if (b) b.remove(); }
 A.updlater = () => { window.__fUpd = null; render(); };
 A.updstats = () => { if (NB && NB.updateStats) { toast('Consultando descargas…'); NB.updateStats(); } };
 
@@ -2692,8 +2739,12 @@ window.financeUpdate = s => {
   if (cur().v !== 'setsec') toast('⬆️ Hay una versión nueva disponible.');
 };
 window.financeUpdateState = st => {
-  const m = { downloading: 'Descargando actualización…', verifying: 'Verificando…', installing: 'Abriendo el instalador…', need_permission: 'Permite «instalar apps desconocidas» y toca Actualizar otra vez.', error_hash: 'La descarga no coincide. Intenta de nuevo.', error_sign: 'La actualización no es auténtica. Cancelada por seguridad.', error_net: 'No se pudo descargar. Revisa tu conexión.' };
-  toast(m[st] || st);
+  if (typeof st === 'string' && st.slice(0, 3) === 'dl:') { updProg(+st.slice(3), 'Descargando actualización…'); return; }
+  if (st === 'downloading') { updProg(0, 'Descargando actualización…'); return; }
+  if (st === 'verifying') { updProg(-1, 'Verificando la actualización…'); return; }
+  if (st === 'installing') { updProg(100, 'Abriendo el instalador…'); setTimeout(updClose, 2000); return; }
+  const m = { need_permission: 'Permite «instalar apps desconocidas» y toca Actualizar otra vez.', error_hash: 'La descarga no coincide. Intenta de nuevo.', error_sign: 'La actualización no es auténtica. Cancelada por seguridad.', error_net: 'No se pudo descargar. Revisa tu conexión.' };
+  updClose(); toast(m[st] || st);
 };
 window.financeStats = s => {
   let d = null; try { d = JSON.parse(s); } catch (e) {}

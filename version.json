@@ -1,7 +1,7 @@
 {
-  "versionCode": 25,
-  "versionName": "1.22",
-  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.22/finance.apk",
-  "sha256": "9525ac39568b5d607115857668102afac2ccd867732de151c041c2d7a152536c",
-  "notas": "Arreglo importante: al reimportar tu Excel de Control de Cobros ya no se duplican los clientes ni los préstamos. Si tenías cuentas repetidas, al importar otra vez quedan en una sola. El atraso se cuenta mes a mes desde el mes más viejo sin pagar."
+  "versionCode": 26,
+  "versionName": "1.23",
+  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.23/finance.apk",
+  "sha256": "cc753d91acb2e4eff8ed24a62c591221182aea5bae2d9e75dd875ed75ea88d05",
+  "notas": "Novedades: ahora puedes EDITAR los datos del cliente y del préstamo, incluida la FECHA (y así corregir el atraso). Nuevo «Próximos cobros»: quién vence en los próximos días. Al registrar un pago ves al momento la próxima cuota y el saldo. Mantiene: importar el Control de Cobros sin duplicar y unir socios escritos de varias formas."
 }
