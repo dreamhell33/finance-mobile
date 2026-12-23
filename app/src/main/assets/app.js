@@ -1246,7 +1246,7 @@ const pNextCard = (l, c) => { const r = (a, b) => `<div class="row" style="margi
   return `<div class="card"><h2>La cuota que viene</h2>${r('Fecha', fdate(c.prox))}${r('Abono a capital', money(c.qCap))}${r('Interés (' + l.pct + '% de ' + money(c.capPend) + ')', money(c.qInt))}${r('Total de la cuota', money(c.cuota))}<p class="sm mut" style="margin:.4rem 0 0">Si abona más a capital, la cuota siguiente baja: el interés se calcula sobre lo que le falte.</p></div>`; };
 function pCalc(l, key = dkey()) {
   if (l.saldada) { const cap = pSum(l, 'cap'), int = pSum(l, 'int'); return { cap, int, capPend: 0, intPend: 0, intTot: int, total: l.m + int, cuota: 0, qCap: 0, qInt: 0, pend: 0, debe: 0, atraso: 0, prox: '', ok: true, sCap: 0, fin: '', saldada: true }; }
-  const cap = pSum(l, 'cap'), int = pSum(l, 'int'), n = Math.max(1, l.n || 1), lim = l.modo === 'saldo' || l.modo === 'abono' ? 600 : n, ds = {}, due = k => ds[k] || (ds[k] = pDue(l, k)); let el = 0;
+  const cap = pSum(l, 'cap'), int = pSum(l, 'int'), n = Math.max(1, l.n || 1), lim = n, ds = {}, due = k => ds[k] || (ds[k] = pDue(l, k)); let el = 0;
   while (el < lim && due(el + 1) <= key) el++;
   if (l.modo === 'abono') return pAbono(l, key, cap, int, n, el, due);
   if (l.modo !== 'saldo') {
@@ -1254,12 +1254,28 @@ function pCalc(l, key = dkey()) {
     const debe = Math.max(0, Math.min(total, el * cuota) - pag), idx = Math.min(n, Math.floor(pag / cuota) + 1);
     return { cap, int, capPend: Math.max(0, l.m - cap), intPend: Math.max(0, intTot - int), intTot, total, cuota, pend, debe, atraso: debe > 0 ? Math.max(0, ddiff(key, due(idx))) : 0, prox: pend > 0 ? due(idx) : '', ok: pend <= 0, sCap: 0, fin: due(n) };
   }
-  let intC = 0, first = 0;
-  for (let k = 1; k <= el; k++) { const dk = due(k), capAt = l.m - (l.pagos || []).filter(p => dkey(p.ts) < dk).reduce((s, p) => s + (p.cap || 0), 0); if (capAt <= 0) break; intC += Math.round(capAt * l.pct / 100); if (!first && intC > int) first = k; }
-  const capPend = Math.max(0, l.m - cap), intPend = Math.max(0, intC - int), sCap = el >= n ? capPend : 0, debe = intPend + sCap; if (!first && sCap) first = n;
-  return { cap, int, capPend, intPend, intTot: intC, total: l.m + intC, cuota: Math.round(capPend * l.pct / 100), pend: capPend + intPend, debe, atraso: debe > 0 && first ? Math.max(0, ddiff(key, due(first))) : 0, prox: capPend > 0 ? due(el + 1) : '', ok: capPend <= 0 && intPend <= 0, sCap, fin: due(n) };
+  /* modo 'saldo' = solo interés cada periodo (p. ej. mensual) sobre el SALDO; el capital queda vivo
+     hasta que el cliente lo devuelva. "Debe hoy" = SOLO el interés del periodo vigente que ya venció y
+     no se ha pagado: no se acumulan meses sin tope. Las observaciones son notas, nunca montos. */
+  const bal = Math.max(0, l.m - cap);                 // saldo de capital
+  let elp = 0; while (elp < 600 && due(elp + 1) <= key) elp++;   // periodos ya vencidos
+  const perInt = Math.round(bal * l.pct / 100);       // interés de un periodo sobre el saldo
+  const dueNow = elp >= 1 ? due(elp) : '';            // fecha del cobro vigente
+  // 'pagHasta' (al importar) = último aniversario ya pagado: los ciclos anteriores NO se marcan en mora.
+  const pagHasta = l.pagHasta || '';
+  const pagadoCiclo = elp >= 1 && ((l.pagos || []).some(p => (p.int > 0) && dkey(p.ts) >= dueNow) || (pagHasta && dueNow <= pagHasta));
+  const debe = (elp >= 1 && bal > 0 && !pagadoCiclo) ? perInt : 0;
+  const atraso = debe > 0 ? Math.max(0, ddiff(key, dueNow)) : 0;
+  const prox = bal > 0 ? (debe > 0 ? dueNow : due(elp + 1)) : '';
+  return { cap, int, capPend: bal, intPend: debe, intTot: int + debe, total: l.m + int, cuota: perInt,
+    pend: bal + debe, debe, atraso, prox, ok: bal <= 0, sCap: 0, fin: prox };
 }
-const pAll = (key = dkey()) => S.prest.map(l => ({ l, c: pCalc(l, key) }));
+/* Dos cuentas separadas que NO se suman: 'mio' (hoja Cobros, tu dinero) y 'fam' (Cobros Familiares,
+   dinero de socios). PCTA dice cuál se está viendo; pAll y la caja se filtran por ella. */
+let PCTA = 'mio';
+const pCtaOf = l => l.cuenta || 'mio';
+A.pCta = d => { PCTA = d.k === 'fam' ? 'fam' : 'mio'; V.stack = [{ v: 'prest' }]; render(); };
+const pAll = (key = dkey()) => S.prest.filter(l => pCtaOf(l) === PCTA).map(l => ({ l, c: pCalc(l, key) }));
 const pProm = (l, key = dkey()) => (l.vis || []).filter(v => v.r === 'promesa' && v.f > key).sort((a, b) => b.ts - a.ts)[0];
 const pVisHoy = l => (l.vis || []).filter(v => dkey(v.ts) === dkey()).pop();
 const pCobrar = (key = dkey()) => pAll(key).filter(x => x.c.debe > 0).sort((a, b) => (a.l.ord || 0) - (b.l.ord || 0) || b.c.atraso - a.c.atraso || b.c.debe - a.c.debe);
@@ -1297,7 +1313,7 @@ function pCajaCalc(a = 0, b = Infinity, soc) {
   const r = { base: 0, gasto: 0, retiro: 0, prestado: 0, cap: 0, int: 0, nPrest: 0, nPag: 0 }, en = t => t >= a && t < b;
   (S.pcaja || []).forEach(x => { if (en(x.ts) && soc === undefined) r[x.t] += x.m; });
   (S.psoc || []).forEach(z => { if (soc === undefined || z.id === soc) (z.mov || []).forEach(x => { if (en(x.ts)) r[x.t === 'ap' ? 'base' : 'retiro'] += x.m; }); });
-  S.prest.filter(l => soc === undefined || (l.soc || '') === soc).forEach(l => { if (!l.imp && en(l.ts)) { r.prestado += l.m; r.nPrest++; } (l.pagos || []).forEach(p => { if (!p.imp && en(p.ts)) { r.cap += p.cap || 0; r.int += p.int || 0; r.nPag++; } }); });
+  S.prest.filter(l => soc === undefined ? pCtaOf(l) === PCTA : (l.soc || '') === soc).forEach(l => { if (!l.imp && en(l.ts)) { r.prestado += l.m; r.nPrest++; } (l.pagos || []).forEach(p => { if (!p.imp && en(p.ts)) { r.cap += p.cap || 0; r.int += p.int || 0; r.nPag++; } }); });
   r.saldo = r.base + r.cap + r.int - r.prestado - r.gasto - r.retiro; r.gan = r.int - r.gasto; return r;
 }
 function pRango(p) { const d = new Date(); d.setHours(0, 0, 0, 0); if (p === 'semana') d.setDate(d.getDate() - 6); if (p === 'mes') d.setDate(1); return [d.getTime(), Infinity]; }
@@ -1312,8 +1328,10 @@ function vPrest() {
   const all = pAll(), act = all.filter(x => !x.c.ok), g = pCobrar().filter(x => !pProm(x.l)), mora = pCobrar().filter(x => x.c.atraso > 0).length, hoy = pCajaCalc(pRango('dia')[0]), caja = pCajaCalc();
   const dsem = k => { const dt = new Date(k + 'T12:00'); return ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][dt.getDay()] + ' ' + dt.getDate(); }, sem = [];
   for (let i = 1; i <= 7; i++) { const k = dkey(Date.now() + i * 864e5), dd = all.filter(x => !x.c.ok && x.c.debe <= 0 && x.c.prox === k); if (dd.length) sem.push({ k, n: dd.length, tot: dd.reduce((s, x) => s + x.c.cuota, 0) }); }
-  const colo = act.reduce((s, x) => s + x.c.capPend, 0), mio = act.reduce((s, x) => s + x.c.capPend * pMiCap(x.l), 0), haySoc = colo - mio > 1;
-  return head('Préstamos', 'Resumen de hoy, ' + fdate(dkey())) + `<main><div class="card hero"><h2>Capital colocado</h2><div class="big">${money(colo)}</div><p class="sm" style="margin:.3rem 0 0">${pPl(act.length, 'préstamo activo', 'préstamos activos')} · en caja ${money(caja.saldo)}</p>${haySoc ? `<p class="sm" style="margin:.2rem 0 0">De eso, tuyo: <b>${money(Math.round(mio))}</b> · de socios: ${money(Math.round(colo - mio))}</p>` : ''}</div>
+  const colo = act.reduce((s, x) => s + x.c.capPend, 0);
+  const hayFam = S.prest.some(l => pCtaOf(l) === 'fam'), esFam = PCTA === 'fam';
+  const tabs = hayFam ? `<div class="tabs">${[['mio', '🧍 Mi dinero'], ['fam', '👥 Cobros familiares']].map(t => `<button class="${PCTA === t[0] ? 'on' : ''}" data-a="pCta" data-k="${t[0]}">${t[1]}</button>`).join('')}</div>` : '';
+  return head('Préstamos', 'Resumen de hoy, ' + fdate(dkey())) + `<main>${tabs}<div class="card hero"><h2>${esFam ? 'Capital de socios en la calle' : 'Tu capital en la calle'}</h2><div class="big">${money(colo)}</div><p class="sm" style="margin:.3rem 0 0">${pPl(act.length, 'préstamo activo', 'préstamos activos')}${esFam ? ' · de ' + pPl(socs().length, 'socio') : ' · en caja ' + money(caja.saldo)}</p></div>
   <div class="grid2"><div class="card stat" data-a="pgo" data-v="cobrar"><span class="mut sm">Por cobrar hoy</span><b>${money(g.reduce((s, x) => s + x.c.debe, 0))}</b><span class="sm mut">${pPl(g.length, 'cliente')}</span></div><div class="card stat" data-a="go" data-v="pinf"><span class="mut sm">Recaudado hoy</span><b>${money(hoy.cap + hoy.int)}</b><span class="sm mut">${pPl(hoy.nPag, 'pago')}</span></div></div>
   ${mora ? `<div class="warn" data-a="go" data-v="pmora">⏰ ${pPl(mora, 'cliente atrasado', 'clientes atrasados')}. Toca para verlos.</div>` : ''}
   ${sem.length ? `<div class="card" data-a="go" data-v="pprox"><h2>Esta semana</h2>${sem.map(d => `<div class="row sm"><div class="g">${dsem(d.k)} · ${pPl(d.n, 'cobro')}</div><b>${money(d.tot)}</b></div>`).join('')}<p class="sm mut" style="margin:.3rem 0 0">Lo que entra si todos pagan a tiempo. Toca para ver «Próximos cobros».</p></div>` : ''}
@@ -1411,7 +1429,7 @@ Object.assign(A, {
     <div id="psim" class="card" hidden></div><button class="btn w" data-a="prestSim">🧮 Ver cuota y total</button>${sim ? '' : '<button class="btn w p" data-a="prestOk">Guardar préstamo</button>'}`); },
   prestSim: () => { const l = pForm(); if (!l.m) return toast('Escribe cuánto prestas'); const c = pCalc(l, '0000'), e = document.getElementById('psim'); e.hidden = false;
     e.innerHTML = l.modo === 'abono' ? `<b>Primera cuota: ${money(c.cuota)}</b><p class="sm mut" style="margin:.2rem 0 0">Capital ${money(c.qCap)} + interés ${money(c.qInt)}. Las siguientes van bajando porque el interés se calcula sobre lo que falta. Pagando a tiempo devuelve ${money(c.total)} · ganas ${money(c.intTot)} · termina el ${fdate(c.fin)}</p>` : l.modo === 'saldo' ? `<b>Interés de ${money(Math.round(l.m * l.pct / 100))} cada ${CADA_D[l.cada]}</b><p class="sm mut" style="margin:.2rem 0 0">Mientras no abone a capital. El capital de ${money(l.m)} se paga a más tardar el ${fdate(c.fin)}.</p>` : `<b>${pPl(l.n, 'cuota')} de ${money(c.cuota)}</b><p class="sm mut" style="margin:.2rem 0 0">Devuelve ${money(c.total)} · ganas ${money(c.intTot)} · termina el ${fdate(c.fin)}</p>`; },
-  prestOk: () => { const cli = val('pn'), l = Object.assign(pForm(), { id: uid(), cli, tel: val('pt'), neg: val('pg'), doc: val('pd'), nota: val('px'), vis: [], ord: S.prest.length }); if (!cli || !l.m) return toast('Pon el cliente y cuánto le prestas');
+  prestOk: () => { const cli = val('pn'), l = Object.assign(pForm(), { id: uid(), cli, tel: val('pt'), neg: val('pg'), doc: val('pd'), nota: val('px'), vis: [], ord: S.prest.length, cuenta: PCTA }); if (!cli || !l.m) return toast('Pon el cliente y cuánto le prestas');
     if (val('pdi') || val('prf')) { S.pcli = S.pcli || {}; const z = S.pcli[norm(cli)] = S.pcli[norm(cli)] || {}; if (val('pdi')) z.dir = val('pdi'); if (val('prf')) z.ref = val('prf'); }
     S.prest.push(l); const c = pCalc(l); V.stack.push({ v: 'prestamo', id: l.id }); done(l.modo === 'abono' ? `Anotado. Primera cuota de ${money(c.cuota)}` : l.modo === 'saldo' ? `Anotado. Interés de ${money(c.cuota)} cada ${CADA_D[l.cada]}` : `Anotado. ${pPl(l.n, 'cuota')} de ${money(c.cuota)}. Total ${money(c.total)}`); },
   prestPay: d => { const l = byId(S.prest, d.id), c = pCalc(l); let int, cap;
@@ -1684,13 +1702,35 @@ const pApoMerge = ap => { const o = {}; ap.forEach(a => o[a.n] = (o[a.n] || 0) +
 let xlRen = {};
 const ownFinal = n => { const k = norm(n); return xlRen[k] != null ? xlRen[k] : String(n || '').trim(); };
 const pOwnerSplit = s => String(s || '').split(/\s*[-,/&]\s*|\s+y\s+/).map(x => x.trim()).filter(Boolean);
+/* Reparto del capital de un préstamo entre sus dueños. Los dueños salen de "Propietario del dinero";
+   los montos salen de Observaciones, que la dueña escribe de muchas formas: "260.000 de Abraham",
+   "1.000.000 Jesús D. Giraldo", "Abraham Nader 93.000", "410.000 Nancy Márquez". Por eso se lee el
+   monto venga donde venga y se le asigna al dueño cuyo nombre más se parezca (y por orden si no
+   coincide). Si no hay montos, se parte en partes iguales. Las observaciones NO suman al capital:
+   solo dicen cuánto puso cada dueño de ese mismo capital. */
+function pApoAmounts(obs) {
+  const segs = String(obs || '').split(/\s*[-,;|\n]\s*/).map(s => s.trim()).filter(Boolean), out = [];
+  for (const seg of segs) { const mm = seg.match(/\d[\d.,]*/); if (!mm) continue; const mo = xnum(mm[0]); if (mo <= 0) continue;
+    const nm = (seg.slice(0, mm.index) + ' ' + seg.slice(mm.index + mm[0].length)).replace(/\b(de|y)\b/gi, ' ').replace(/\s+/g, ' ').trim();
+    out.push({ nm, m: Math.round(mo) }); }
+  return out;
+}
+const _toks = s => norm(s).split(' ').filter(x => x.length > 1);
 function pParseApo(cap, prop, obs) {
-  const ap = []; let sum = 0; const re = /([\d][\d.,]*)\s*de\s+([^-,;|\n]+)/gi, o = String(obs || ''); let m;
-  while ((m = re.exec(o))) { const mo = xnum(m[1]), nom0 = m[2].trim().replace(/\s+/g, ' '), nom = ownFinal(nom0); if (mo > 0 && nom0 && nom0.length < 40) { ap.push({ n: esMio(nom) ? '' : nom, m: Math.round(mo) }); sum += mo; } }
-  if (ap.length) { if (cap - sum > 500) ap.push({ n: '', m: Math.round(cap - sum) }); return pApoMerge(ap); }
-  const names = pOwnerSplit(prop);
-  if (names.length <= 1) { const fin = ownFinal(prop); return [{ n: (!prop || esMio(fin)) ? '' : fin, m: Math.round(cap) }]; }
-  const each = Math.round(cap / names.length); return pApoMerge(names.map(nm => { const fin = ownFinal(nm); return { n: esMio(fin) ? '' : fin, m: each }; }));
+  const owners = pOwnerSplit(prop).map(n => ({ raw: n, fin: ownFinal(n), m: 0, set: false }));
+  const pairs = pApoAmounts(obs);
+  if (owners.length) {
+    pairs.forEach((p, i) => { let best = -1, sc0 = 0; const a = _toks(p.nm);
+      owners.forEach((ow, j) => { const b = _toks(ow.raw), sc = a.filter(t => b.includes(t)).length; if (sc > sc0) { sc0 = sc; best = j; } });
+      if (best < 0 && owners[i] && !owners[i].set) best = i;            // sin coincidencia: por orden
+      if (best >= 0) { owners[best].m += p.m; owners[best].set = true; } });
+    let sum = owners.reduce((s, o) => s + o.m, 0); const unset = owners.filter(o => !o.set);
+    if (cap - sum > 500) { if (unset.length) { const each = Math.round((cap - sum) / unset.length); unset.forEach(o => o.m += each); } else owners[0].m += cap - sum; }
+    return pApoMerge(owners.map(o => ({ n: esMio(o.fin) ? '' : o.fin, m: o.m })).filter(a => a.m > 0));
+  }
+  if (pairs.length) { const ap = pairs.map(p => { const fin = ownFinal(p.nm); return { n: esMio(fin) ? '' : fin, m: p.m }; });
+    const sum = ap.reduce((s, a) => s + a.m, 0); if (cap - sum > 500) ap.push({ n: '', m: Math.round(cap - sum) }); return pApoMerge(ap); }
+  return [{ n: '', m: Math.round(cap) }];
 }
 /* Aportes de un préstamo (compatibles con los viejos que solo tenían un socio). */
 const apoOf = l => (l.apo && l.apo.length) ? l.apo : [{ n: l.soc ? socN(l.soc) : '', m: l.m }];
@@ -1735,9 +1775,12 @@ function xPrep(sheets, name) {
   if (!xl.sheets.length) { xl = null; return toast('El archivo no tiene datos que pueda leer'); }
   if (xl.sheets.some(s => s.tipo === 'prest')) {
     const yo = new Set((S.pYo || []).slice()), nombres = new Set(), reO = /([\d][\d.,]*)\s*de\s+([^-,;|\n]+)/gi;
-    xl.sheets.forEach(s => { if (s.tipo !== 'prest' || /familiar/i.test(s.n)) return; s.data.forEach(r => {
-      if (s.map.propietario >= 0) { const v = String(xcell(r, s.map.propietario)).trim(); if (v && v.length < 40) { yo.add(v); pOwnerSplit(v).forEach(x => nombres.add(x)); } }
-      if (s.map.obs >= 0) { const o = String(xcell(r, s.map.obs)); let m; reO.lastIndex = 0; while ((m = reO.exec(o))) { const nm = m[2].trim().replace(/\s+/g, ' '); if (nm && nm.length < 40) nombres.add(nm); } }
+    xl.sheets.forEach(s => { if (s.tipo !== 'prest') return; const fam = /familiar/i.test(s.n); s.data.forEach(r => {
+      const prop = s.map.propietario >= 0 ? String(xcell(r, s.map.propietario)).trim() : '';
+      if (!fam) { if (prop && prop.length < 40) yo.add(prop); return; }   // hoja de MI dinero: el propietario soy yo
+      // hoja de FAMILIARES: los dueños son socios (salen del «Propietario del dinero»; el monto de cada
+      // uno lo saca pParseApo de las observaciones y se lo asigna a estos dueños).
+      if (prop && prop.length < 40) pOwnerSplit(prop).forEach(x => nombres.add(x));
     }); });
     xl.yo = [...yo].slice(0, 6).join(', ');
     xl.socs = [...nombres].filter(n => n && !esMio(n)).slice(0, 30).map(raw => ({ raw, final: raw }));
@@ -1884,13 +1927,28 @@ Object.assign(A, {
         S.ventas.push({ id: uid(), num: ++S.nfac, ts, prop: 0, mes: '', dom: false, dir: '', costo: 0, items: [{ n: n || 'Venta importada', p: t, c: 1 }], total: t, desc: 0, pago: /transf|nequi|davi|banc|qr|tarjeta/.test(m) ? 'transfer' : 'efectivo', mesa: '', cli: '', ref: '', imp: id }); k.ventas++; }
       else if (s.tipo === 'gastos') { const t = Math.round(xnum(g('total'))); if (!n || t <= 0) continue; const cat = String(g('cat')).trim();
         S.gastos.push({ id: uid(), ts: xdate(g('fecha')) || Date.now(), c: n, m: t, cat: CAT_NEG.find(c => norm(c) === norm(cat)) || 'Otro', medio: 'efectivo', imp: id }); k.gastos++; }
-      else if (s.tipo === 'prest') { const m = Math.round(xnum(g('prestado'))); if (!n || m <= 0) continue; const cd = norm(g('cada')).replace(/mens\w*/, 'mes'), ck = Object.keys(CADA_D).find(c => cd && cd.includes(norm(CADA_D[c]))) || 'dia';
-        const sp = pSplitCli(n), prop = s.map.propietario >= 0 ? g('propietario') : '', obs = s.map.obs >= 0 ? g('obs') : ''; let pct = xnum(g('interes')); if (pct > 0 && pct <= 1) pct = pct * 100;
-        const apo = pParseApo(m, prop, obs);
-        const l = { id: uid(), ts: (s.map.cobroini >= 0 && xdate(g('cobroini'))) || xdate(g('fecha')) || Date.parse(dkey() + 'T12:00'), cli: sp.cli, resp: sp.resp, tel: String(g('tel')).replace(/\D/g, ''), neg: '', doc: '', m, pct, modo: 'fijo', n: Math.round(xnum(g('plazo'))) || 1, cada: ck, nota: obs && String(obs).trim() ? String(obs).trim().slice(0, 200) : '', apo, pagos: [], vis: [], ord: S.prest.length, imp: id };
+      else if (s.tipo === 'prest') {
+        /* Préstamo de "gota": interés mensual sobre el saldo; el capital queda hasta que lo devuelvan.
+           El capital se lee de la columna, y si viene vacía (formato Control de Cobros) se saca del
+           interés o del total, nunca del teléfono. Observaciones = nota, nunca montos (salvo el reparto
+           de socios en la hoja de familiares). */
+        let pct = xnum(g('interes')); if (pct > 0 && pct <= 1) pct = pct * 100; if (!pct) pct = 10;
+        const hi = s.heads, ciIC = hi.findIndex(h => h === 'interes a cobrar'), ciTR = hi.findIndex(h => h === 'total a recuperar');
+        let m = Math.round(xnum(g('prestado')));
+        if (m <= 0 && ciIC >= 0) m = Math.round(xnum(xcell(r, ciIC)) * 100 / pct);
+        if (m <= 0 && ciTR >= 0) m = Math.round(xnum(xcell(r, ciTR)) / (1 + pct / 100));
+        if (!/[a-zñ]/i.test(n) || m <= 0) continue;                 // salta filas de resumen/plantilla
+        const cuenta = /familiar/i.test(s.n) ? 'fam' : 'mio';       // dos cuentas que NO se suman
+        const sp = pSplitCli(n), prop = s.map.propietario >= 0 ? g('propietario') : '', obs = s.map.obs >= 0 ? g('obs') : '';
+        const ck = (() => { const cd = norm(g('cada')).replace(/mens\w*/, 'mes'); return Object.keys(CADA_D).find(c => cd && cd.includes(norm(CADA_D[c]))) || 'mes'; })();
+        const ts = xdate(g('fecha')) || Date.parse(dkey() + 'T12:00');
+        // pagHasta = último aniversario mensual antes de hoy: al importar nadie queda en mora, solo vence el que le toca hoy
+        const d0 = new Date(ts), day = d0.getDate(); let ph = '';
+        for (let kk = 0; kk < 600; kk++) { const d = new Date(d0); d.setDate(1); d.setMonth(d0.getMonth() + kk); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); const dk = dkey(d.getTime()); if (dk < dkey()) ph = dk; else break; }
+        const apo = cuenta === 'fam' ? pParseApo(m, prop, obs) : [{ n: '', m }];   // mío: todo tuyo; familiar: reparto por socios
+        const l = { id: uid(), ts, cli: sp.cli, resp: sp.resp, tel: String(g('tel')).replace(/\D/g, ''), neg: '', doc: '', m, pct, modo: 'saldo', n: Math.round(xnum(g('plazo'))) || 1, cada: ck, cuenta, pagHasta: ph, nota: obs && String(obs).trim() ? String(obs).trim().slice(0, 200) : '', apo, pagos: [], vis: [], ord: S.prest.length, imp: id };
         const psg = pSig(l); if (prestSigs.has(psg)) continue; prestSigs.add(psg);
         apo.forEach(a => { if (a.n && !socs().some(z => norm(z.n) === norm(a.n))) socs().push({ id: uid(), n: a.n, tel: '', rep: 100, cada: '', nota: 'Importado', imp: id }); });
-        const ab = Math.round(xnum(g('abonado'))); if (ab > 0) { const c = pCalc(l), it = Math.min(c.intTot, Math.round(ab * c.intTot / c.total)); l.pagos.push({ id: uid(), ts: l.ts, cap: Math.min(m, ab - it), int: it, imp: 1 }); }
         if (xo) l.x = xo; S.prest.push(l); k.prest++; }
       else if (s.tipo === 'deudas') { const pr = Math.round(xnum(g('prestado'))), ap = Math.round(xnum(g('apagar'))), sa = Math.round(xnum(g('saldo'))), t = s.map.saldo >= 0 ? sa : (ap || pr); if (!n || t <= 0 || S.deudas.some(x => norm(x.n) === norm(n))) continue;
         const cd = norm(g('cada')).replace(/mensw*/, 'mes'), ck = Object.entries(CADA_D).find(c => cd && (norm(c[0]) === cd || norm(c[1]).includes(cd) || cd.includes(norm(c[1])))) || Object.entries(CADA_D)[0];
@@ -1946,8 +2004,16 @@ const sPct = s => s.rep == null ? 100 : s.rep;
 function sCalc(s, a = 0, b = Infinity) {
   const en = t => t >= a && t < b, r = { ap: 0, ret: 0, pago: 0, pagoP: 0, prestado: 0, calle: 0, intPend: 0, cap: 0, int: 0, intP: 0, n: 0, act: 0 };
   (s.mov || []).forEach(x => { r[x.t] += x.m; if (x.t === 'pago' && en(x.ts)) r.pagoP += x.m; });
-  S.prest.filter(l => l.soc === s.id).forEach(l => { const c = pCalc(l); r.n++; r.prestado += l.m; r.calle += c.capPend; r.intPend += c.intPend; if (!c.ok) r.act++; (l.pagos || []).forEach(p => { r.cap += p.cap || 0; r.int += p.int || 0; if (en(p.ts)) r.intP += p.int || 0; }); });
-  r.capital = r.ap - r.ret; r.disp = r.capital - r.prestado + r.cap; r.gan = Math.round(r.int * sPct(s) / 100); r.ganP = Math.round(r.intP * sPct(s) / 100); r.debo = r.gan - r.pago; return r;
+  /* Reparto PROPORCIONAL: en cada préstamo familiar, a este socio le toca la parte del interés igual
+     a la fracción del capital que puso. (Antes se le adjudicaba el préstamo entero a un solo socio.) */
+  S.prest.filter(l => pCtaOf(l) === 'fam' || l.soc === s.id).forEach(l => {
+    const ap = apoOf(l), tot = ap.reduce((t, a) => t + a.m, 0) || l.m;
+    const mine = ap.filter(a => a.n && norm(a.n) === norm(s.n)).reduce((t, a) => t + a.m, 0) + (l.soc === s.id && !ap.some(a => a.n) ? l.m : 0);
+    if (mine <= 0) return; const fr = mine / tot, c = pCalc(l);
+    r.n++; r.prestado += Math.round(fr * l.m); r.calle += Math.round(fr * c.capPend); r.intPend += Math.round(fr * c.intPend); if (!c.ok) r.act++;
+    (l.pagos || []).forEach(p => { const pi = Math.round(fr * (p.int || 0)); r.cap += Math.round(fr * (p.cap || 0)); r.int += pi; if (en(p.ts)) r.intP += pi; });
+  });
+  r.capital = (r.ap - r.ret) || (r.calle + r.cap); r.disp = r.capital - r.prestado + r.cap; r.gan = Math.round(r.int * sPct(s) / 100); r.ganP = Math.round(r.intP * sPct(s) / 100); r.debo = r.gan - r.pago; return r;
 }
 const sRow = (a, b, cl) => `<div class="row" style="margin:.25rem 0"><span class="mut">${a}</span><b class="${cl || ''}">${b}</b></div>`;
 function vPSocs() {

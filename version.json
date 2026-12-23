@@ -1,7 +1,7 @@
 {
-  "versionCode": 26,
-  "versionName": "1.23",
-  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.23/finance.apk",
-  "sha256": "cc753d91acb2e4eff8ed24a62c591221182aea5bae2d9e75dd875ed75ea88d05",
-  "notas": "Novedades: ahora puedes EDITAR los datos del cliente y del préstamo, incluida la FECHA (y así corregir el atraso). Nuevo «Próximos cobros»: quién vence en los próximos días. Al registrar un pago ves al momento la próxima cuota y el saldo. Mantiene: importar el Control de Cobros sin duplicar y unir socios escritos de varias formas."
+  "versionCode": 27,
+  "versionName": "1.24",
+  "url": "https://github.com/dreamhell33/finance-mobile/releases/download/v1.24/finance.apk",
+  "sha256": "21cc208bc80fe7e296421f07cd3b456d562260ab48b8dc7076c722e776c40d19",
+  "notas": "Novedades: tu dinero y los Cobros familiares (socios) quedan en dos menús aparte que NO se suman. Préstamos mensuales: se cobra solo el interés del saldo cada mes y «cobrar hoy» muestra solo a quien le toca hoy o está atrasado. Importa mejor el Control de Cobros: lee bien el capital, las observaciones quedan como nota (no se suman) y reparte entre socios cuánto puso cada uno."
 }
